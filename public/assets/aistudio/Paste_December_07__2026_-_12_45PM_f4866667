@@ -1,0 +1,2843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlCole - Puente Seguro • Fiscalización ATU y Red de Sensores</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+  <style>
+    :root {
+      --bg-canvas: #FFF3F6;
+      --card-white: #FFFFFF;
+      --kpi-surface: #F8FAFC;
+      --border-soft: #F3D5DD;
+      --border-slate: #E2E8F0;
+      --crimson: #D81B46;
+      --crimson-deep: #A81134;
+      --crimson-dark: #7F0D28;
+      --navy-panel: #0B1221;
+      --emerald-ok: #059669;
+      --amber-near: #F59E0B;
+      --ink-main: #0F172A;
+      --ink-muted: #475569;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      background-image:
+        radial-gradient(circle at 10% 4%, rgba(216, 27, 70, 0.08), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(168, 17, 52, 0.06), transparent 38%);
+      color: var(--ink-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+      letter-spacing: -0.01em;
+    }
+
+    .tabular-kpi {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.03em;
+    }
+
+    /* Emblema squircle carmesí (#D81B46) con punto superior derecho y escudo con exclamación */
+    .alcole-squircle {
+      position: relative;
+      background: linear-gradient(145deg, #EC2654 0%, #D81B46 58%, #A81134 100%);
+      border-radius: 16px;
+      transform: rotate(-5deg);
+      box-shadow: 0 10px 20px -8px rgba(168, 17, 52, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+
+    .alcole-squircle-sm {
+      border-radius: 13px;
+    }
+
+    .alcole-dot-ping {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 11px;
+      height: 11px;
+      border-radius: 9999px;
+      background: #FF1E56;
+      border: 2px solid #FFFFFF;
+      box-shadow: 0 2px 6px rgba(127, 13, 40, 0.45);
+    }
+
+    .brand-pill-badge {
+      background: linear-gradient(135deg, #E11D48 0%, #D81B46 55%, #A81134 100%);
+      color: #FFFFFF;
+      border-radius: 9999px;
+      box-shadow: 0 4px 12px -4px rgba(168, 17, 52, 0.45);
+    }
+
+    /* Cabecera principal carmesí (#D81B46 y #A81134) */
+    .alcole-header-crimson {
+      background: linear-gradient(150deg, #E11D48 0%, #D81B46 48%, #A81134 100%);
+      box-shadow: 0 14px 28px -12px rgba(168, 17, 52, 0.48);
+      border-bottom-left-radius: 26px;
+      border-bottom-right-radius: 26px;
+    }
+
+    .status-bar-band {
+      background: rgba(11, 18, 33, 0.34);
+      backdrop-filter: blur(6px);
+    }
+
+    .inspector-strip-card {
+      background: rgba(127, 13, 40, 0.64);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.16);
+    }
+
+    /* Tarjetas blancas y superficie KPI #F8FAFC */
+    .bento-card {
+      background: var(--card-white);
+      border: 1.5px solid var(--border-soft);
+      border-radius: 22px;
+      box-shadow: 0 8px 22px -14px rgba(15, 23, 42, 0.14);
+    }
+
+    .kpi-tile-slate {
+      background: var(--kpi-surface);
+      border: 1.5px solid var(--border-slate);
+      border-radius: 20px;
+      box-shadow: 0 6px 16px -12px rgba(15, 23, 42, 0.12);
+    }
+
+    .control-center-dark {
+      background: var(--navy-panel);
+      border: 2px solid #D81B46;
+      border-radius: 24px;
+      box-shadow: 0 16px 30px -14px rgba(11, 18, 33, 0.55);
+    }
+
+    .btn-crimson {
+      background: linear-gradient(135deg, #E11D48 0%, #D81B46 52%, #A81134 100%);
+      box-shadow: 0 10px 20px -8px rgba(168, 17, 52, 0.55);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-crimson:hover {
+      filter: brightness(1.04);
+    }
+
+    .btn-crimson:active {
+      transform: scale(0.98);
+    }
+
+    .role-option-active {
+      background: #FFF3F6 !important;
+      border-color: #D81B46 !important;
+      box-shadow: 0 6px 14px -8px rgba(216, 27, 70, 0.45);
+    }
+
+    .chip-active {
+      background: #D81B46 !important;
+      color: #FFFFFF !important;
+      border-color: #D81B46 !important;
+    }
+
+    /* Gráficos de barras verticales y horizontales con umbral 85% */
+    .v-chart-shell {
+      position: relative;
+      background:
+        linear-gradient(to top, rgba(216, 27, 70, 0.03) 0%, transparent 100%),
+        repeating-linear-gradient(
+          to top,
+          rgba(226, 232, 240, 0.85) 0px,
+          rgba(226, 232, 240, 0.85) 1px,
+          transparent 1px,
+          transparent 36px
+        );
+      border: 1.5px solid #E2E8F0;
+      border-radius: 20px;
+      padding: 24px 12px 12px 12px;
+    }
+
+    .v-threshold-85 {
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      bottom: calc(12px + 144px * 0.85);
+      border-top: 2px dashed #0B1221;
+      z-index: 6;
+      pointer-events: none;
+    }
+
+    .v-threshold-tag {
+      position: absolute;
+      right: 4px;
+      top: -17px;
+      background: #0B1221;
+      color: #FFFFFF;
+      font-size: 9px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 9999px;
+    }
+
+    .v-col-track {
+      height: 144px;
+      width: 100%;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      position: relative;
+      z-index: 4;
+    }
+
+    .v-col-bar {
+      width: 100%;
+      max-width: 44px;
+      border-radius: 12px 12px 5px 5px;
+      transition: height 0.4s cubic-bezier(0.22, 1, 0.36, 1), transform 0.14s ease;
+      box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.38), 0 8px 16px -8px rgba(11, 18, 33, 0.28);
+      cursor: pointer;
+    }
+
+    .v-col-bar:hover {
+      transform: translateY(-3px) scaleX(1.04);
+    }
+
+    .bar-ok {
+      background: linear-gradient(180deg, #10B981 0%, #059669 100%);
+    }
+
+    .bar-near {
+      background: linear-gradient(180deg, #FBBF24 0%, #F59E0B 100%);
+    }
+
+    .bar-gap {
+      background: linear-gradient(180deg, #EC2654 0%, #D81B46 58%, #A81134 100%);
+    }
+
+    .h-track {
+      position: relative;
+      height: 18px;
+      width: 100%;
+      border-radius: 9999px;
+      background: #F1F5F9;
+      border: 1px solid #E2E8F0;
+    }
+
+    .h-fill {
+      height: 100%;
+      border-radius: 9999px;
+      transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .h-line-85 {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      left: 85%;
+      width: 2px;
+      background: #0B1221;
+      z-index: 5;
+    }
+
+    .h-line-85::after {
+      content: '85%';
+      position: absolute;
+      top: -15px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 9px;
+      font-weight: 800;
+      color: #0B1221;
+      background: #FFFFFF;
+      border: 1px solid #CBD5E1;
+      padding: 0 4px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    /* Barra inferior carmesí */
+    .bottom-nav-crimson {
+      background: linear-gradient(135deg, #D81B46 0%, #A81134 100%);
+      box-shadow: 0 -10px 26px -12px rgba(127, 13, 40, 0.55);
+    }
+
+    .nav-tab-btn {
+      color: rgba(255, 255, 255, 0.9);
+      border-radius: 14px;
+      transition: background-color 0.14s ease, color 0.14s ease;
+    }
+
+    .nav-tab-active {
+      background: #FFFFFF !important;
+      color: #A81134 !important;
+      box-shadow: 0 4px 12px -4px rgba(11, 18, 33, 0.35);
+    }
+
+    #pp-leaflet-map {
+      width: 100%;
+      height: 270px;
+      border-radius: 18px;
+      z-index: 1;
+    }
+
+    #pp-offline-canvas {
+      width: 100%;
+      height: 270px;
+      border-radius: 18px;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #pp-offline-canvas:active {
+      cursor: grabbing;
+    }
+
+    .leaflet-container {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA DE INGRESO / CREACIÓN DE CUENTA Y SELECCIÓN DE ROL          -->
+  <!-- ===================================================================== -->
+  <section id="auth-screen" class="min-h-screen flex items-center justify-center px-4 py-6">
+    <div class="w-full max-w-md space-y-4">
+
+      <div class="alcole-header-crimson text-white overflow-hidden">
+        <div class="status-bar-band px-4 py-1.5 flex items-center justify-between text-[11px] font-bold">
+          <span>07:45 AM</span>
+          <div class="flex items-center gap-2">
+            <span>5G</span>
+            <span>Wi-Fi</span>
+            <span class="px-1.5 py-0.5 rounded bg-emerald-500/30 border border-emerald-300/40 text-[10px]">98%</span>
+          </div>
+        </div>
+
+        <div class="p-4 flex flex-col items-center text-center space-y-2.5">
+          <!-- Emblema squircle carmesí (#D81B46) con punto superior derecho y escudo con exclamación -->
+          <div class="alcole-squircle w-14 h-14 flex items-center justify-center">
+            <span class="alcole-dot-ping"></span>
+            <svg class="w-7 h-7 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3l7.5 3.2v5.8c0 5-3.2 8.7-7.5 10-4.3-1.3-7.5-5-7.5-10V6.2L12 3z" />
+              <line x1="12" y1="8.5" x2="12" y2="12.5" />
+              <circle cx="12" cy="15.8" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+          </div>
+
+          <div class="flex items-center justify-center gap-2 flex-wrap">
+            <span class="text-2xl font-black text-white">AlCole</span>
+            <span class="bg-white text-[#A81134] text-xs font-extrabold px-3 py-1 rounded-full shadow-xs">
+              Puente Seguro
+            </span>
+          </div>
+          <p class="text-[11px] font-bold uppercase tracking-widest text-rose-100">
+            RUTAS &amp; PARADEROS GPS • ATU PUENTE PIEDRA
+          </p>
+        </div>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="bento-card p-4 sm:p-5 space-y-3.5">
+
+        <div class="grid grid-cols-2 gap-1.5 bg-[#FFF3F6] p-1 rounded-2xl border border-[#F3D5DD]">
+          <button type="button" id="mode-btn-login" onclick="setAuthMode('login')"
+            class="py-2 rounded-xl text-xs font-extrabold bg-white text-[#D81B46] shadow-xs transition">
+            Iniciar sesión
+          </button>
+          <button type="button" id="mode-btn-register" onclick="setAuthMode('register')"
+            class="py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:text-[#D81B46] transition">
+            Crear cuenta
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1.5">
+            Selecciona tu rol en el sistema
+          </label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="role-card-inspector" onclick="selectRole('inspector')"
+              class="role-option-active rounded-2xl p-2.5 text-left border border-slate-200 bg-white transition">
+              <div class="text-xs font-extrabold text-[#D81B46] leading-tight">Inspector ATU</div>
+              <div class="text-[10px] text-slate-500 mt-0.5 leading-snug">Actas, Turnos y Mapa</div>
+            </button>
+
+            <button type="button" id="role-card-parent" onclick="selectRole('parent')"
+              class="rounded-2xl p-2.5 text-left border border-slate-200 bg-white transition">
+              <div class="text-xs font-extrabold text-slate-900 leading-tight">Apoderado</div>
+              <div class="text-[10px] text-slate-500 mt-0.5 leading-snug">Sensor y Rutas</div>
+            </button>
+
+            <button type="button" id="role-card-student" onclick="selectRole('student')"
+              class="rounded-2xl p-2.5 text-left border border-slate-200 bg-white transition">
+              <div class="text-xs font-extrabold text-slate-900 leading-tight">Estudiante</div>
+              <div class="text-[10px] text-slate-500 mt-0.5 leading-snug">Sensor y Rutas</div>
+            </button>
+          </div>
+        </div>
+
+        <div id="register-extra-fields" class="hidden space-y-3">
+          <div>
+            <label for="reg-fullname" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Nombre completo
+            </label>
+            <input id="reg-fullname" type="text" placeholder="Ej: Inspector ATU – Unidad 402"
+              class="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]" />
+          </div>
+
+          <div id="reg-inspector-hub-box">
+            <label for="reg-inspector-hub" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+              Punto base asignado en Puente Piedra
+            </label>
+            <select id="reg-inspector-hub"
+              class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]">
+              <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+              <option value="Av. Lecaros">Av. Lecaros</option>
+              <option value="I.E. San Juan">I.E. San Juan</option>
+              <option value="Paradero Copacabana">Paradero Copacabana</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label id="auth-id-label" for="auth-id-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+            CREDENCIAL DE INSPECTOR ATU
+          </label>
+          <input id="auth-id-input" type="text" value="ATU-2026-SEG" required
+            class="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-bold text-slate-900 uppercase bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]" />
+        </div>
+
+        <div>
+          <label for="auth-password-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-500 mb-1">
+            CLAVE DE ACCESO
+          </label>
+          <input id="auth-password-input" type="password" value="••••••••" required
+            class="w-full border border-slate-200 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]" />
+        </div>
+
+        <div id="auth-error-box" class="hidden rounded-xl bg-rose-50 border border-rose-200 px-3 py-2 text-[11px] font-bold text-[#A81134]"></div>
+
+        <button id="auth-submit-btn" type="submit"
+          class="w-full btn-crimson text-white font-extrabold text-xs py-3 rounded-2xl uppercase tracking-wide">
+          INICIAR SESIÓN
+        </button>
+
+        <div class="text-center">
+          <button type="button" id="auth-footer-toggle" onclick="toggleAuthMode()"
+            class="text-[11px] font-bold text-[#D81B46] hover:underline">
+            ¿No tienes cuenta? Crear cuenta
+          </button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- APLICACIÓN PRINCIPAL: CABECERA CARMESÍ, MÓDULOS Y NAVEGACIÓN INFERIOR -->
+  <!-- ===================================================================== -->
+  <div id="main-app" class="hidden">
+
+    <!-- Cabecera Carmesí con Barra de Estado, Emblema, SOS, Salir y Tarjeta Inspector -->
+    <header class="alcole-header-crimson text-white sticky top-0 z-40">
+      <div class="status-bar-band px-4 py-1.5">
+        <div class="max-w-3xl mx-auto flex items-center justify-between text-[11px] font-bold">
+          <span>07:45 AM</span>
+          <div class="flex items-center gap-2">
+            <span>LTE</span>
+            <span>Wi-Fi</span>
+            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-300/40 text-white text-[10px]">
+              <span class="w-2 h-2 rounded-xs bg-emerald-400"></span>
+              98%
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="max-w-3xl mx-auto px-3.5 pt-3 pb-4 space-y-3">
+        <!-- Fila principal: Emblema squircle + AlCole [Puente Seguro] + SOS + Salir -->
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="alcole-squircle alcole-squircle-sm w-11 h-11 flex items-center justify-center">
+              <span class="alcole-dot-ping"></span>
+              <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7.5 3.2v5.8c0 5-3.2 8.7-7.5 10-4.3-1.3-7.5-5-7.5-10V6.2L12 3z" />
+                <line x1="12" y1="8.5" x2="12" y2="12.5" />
+                <circle cx="12" cy="15.8" r="1.1" fill="currentColor" stroke="none" />
+              </svg>
+            </div>
+
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-lg sm:text-xl font-black text-white leading-none">AlCole</span>
+                <span class="bg-white text-[#A81134] text-[11px] font-extrabold px-2.5 py-0.5 rounded-full shadow-xs">
+                  Puente Seguro
+                </span>
+              </div>
+              <p class="text-[10px] font-extrabold uppercase tracking-widest text-rose-100 mt-1 truncate">
+                RUTAS &amp; PARADEROS GPS
+              </p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="openSosCountdownModal()"
+              class="px-3.5 py-1.5 rounded-full bg-white text-[#D81B46] hover:bg-rose-50 font-black text-xs flex items-center gap-1.5 shadow-sm border border-rose-200">
+              <svg class="w-3.5 h-3.5 text-[#D81B46]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                <line x1="12" y1="2" x2="12" y2="4" />
+              </svg>
+              <span>SOS</span>
+            </button>
+
+            <button type="button" onclick="confirmAndLogout()" title="Salir" aria-label="Salir"
+              class="w-9 h-9 rounded-2xl bg-white/15 hover:bg-white/25 border border-white/30 text-white flex items-center justify-center transition">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                <polyline points="16 17 21 12 16 7" />
+                <line x1="21" y1="12" x2="9" y2="12" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjeta de Inspector ATU / Sensor con selector de rol -->
+        <div class="inspector-strip-card rounded-2xl px-3 py-2.5 flex items-center justify-between gap-2.5">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-10 h-10 rounded-2xl bg-white flex items-center justify-center shrink-0 shadow-xs">
+              <svg class="w-5 h-5 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7.5 3.2v5.8c0 5-3.2 8.7-7.5 10-4.3-1.3-7.5-5-7.5-10V6.2L12 3z" />
+                <polyline points="9 12 11 14 15 10" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <div id="hero-user-title" class="text-xs sm:text-sm font-extrabold text-white truncate">
+                Inspector ATU – Unidad 402
+              </div>
+              <div id="hero-user-sub" class="text-[11px] font-medium text-rose-100 truncate">
+                Inspector ATU • Código: ATU-2026-SEG
+              </div>
+            </div>
+          </div>
+
+          <select id="header-role-switcher" onchange="switchActiveRoleFromHeader(this.value)" aria-label="Cambiar rol activo"
+            class="bg-[#7F0D28] hover:bg-[#961131] text-white border border-rose-200/45 rounded-full px-3 py-1.5 text-[10px] sm:text-[11px] font-black uppercase tracking-wide focus:outline-none cursor-pointer shrink-0">
+            <option value="inspector">INSPECTOR ATU</option>
+            <option value="parent">APODERADO</option>
+            <option value="student">ESTUDIANTE</option>
+          </select>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-3xl mx-auto px-3.5 pt-3.5 space-y-3.5">
+
+      <!-- Banner de Estado Operativo -->
+      <div id="status-banner" class="hidden rounded-2xl bg-[#0B1221] text-white px-4 py-2.5 text-xs font-semibold flex items-center justify-between gap-2">
+        <span id="status-banner-text">Operación registrada.</span>
+        <button type="button" onclick="closeStatusBanner()" class="text-rose-200 font-extrabold text-[11px]">Ocultar</button>
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- MÓDULO FISCALIZADOR ATU: ACTAS, MAPAS, ALERTAS, TURNOS, MÉTRICAS   -->
+      <!-- ================================================================= -->
+      <div id="inspector-section" class="space-y-3.5">
+
+        <!-- 1. ACTAS: CENTRO DE CONTROL, KPIS (#F8FAFC), FILTROS, EMISIÓN Y LISTADO -->
+        <div id="tab-inspector-actas" class="space-y-3.5">
+
+          <div class="control-center-dark p-4 text-white space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <svg class="w-4 h-4 text-[#FF4D79] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 2v4" />
+                  <path d="M12 18v4" />
+                  <path d="M4.93 4.93l2.83 2.83" />
+                  <path d="M16.24 16.24l2.83 2.83" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <h2 class="text-xs sm:text-sm font-black uppercase tracking-wide truncate">
+                  CENTRO DE CONTROL ATU – PUENTE PIEDRA
+                </h2>
+              </div>
+              <span class="bg-[#D81B46] text-white text-[10px] font-black uppercase px-2.5 py-1 rounded-full shrink-0">
+                EN VIVO
+              </span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed">
+              Consola B2G de fiscalización y monitoreo de movilidad escolar en Puente Piedra para la ATU.
+            </p>
+          </div>
+
+          <!-- Grilla KPI 2x2 en #F8FAFC -->
+          <div class="grid grid-cols-2 gap-3">
+            <div class="kpi-tile-slate p-3.5 space-y-1 border-t-4 border-t-[#D81B46]">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                ALERTAS
+              </div>
+              <div id="kpi-recent-alerts-count" class="tabular-kpi text-xl sm:text-2xl font-black text-[#D81B46]">
+                3
+              </div>
+              <div class="text-[11px] font-bold text-slate-700 leading-snug">
+                2 críticas • 1 preventiva — Óvalo PP y Lecaros
+              </div>
+              <div class="text-[10px] font-semibold text-slate-500">
+                Red de sensores y fiscalización ATU
+              </div>
+            </div>
+
+            <div class="kpi-tile-slate p-3.5 space-y-1 border-t-4 border-t-[#059669]">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                ACTAS HOY
+              </div>
+              <div class="tabular-kpi text-xl sm:text-2xl font-black text-[#059669]">
+                12
+              </div>
+              <div class="text-[11px] font-bold text-slate-700 leading-snug">
+                8 conformes • 4 observadas — Turno mañana ATU
+              </div>
+              <div class="text-[10px] font-semibold text-slate-500">
+                Control escolar y urbano en Puente Piedra
+              </div>
+            </div>
+
+            <div class="kpi-tile-slate p-3.5 space-y-1 border-t-4 border-t-[#0F172A]">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                CUMPLIM.
+              </div>
+              <div class="tabular-kpi text-xl sm:text-2xl font-black text-[#0F172A]">
+                78%
+              </div>
+              <div class="text-[11px] font-bold text-slate-700 leading-snug">
+                -7 pts vs. meta 85% ATU — Rutas escolares PP
+              </div>
+              <div class="text-[10px] font-semibold text-slate-500">
+                Medio pasaje, habilitación y paraderos
+              </div>
+            </div>
+
+            <div class="kpi-tile-slate p-3.5 space-y-1 border-t-4 border-t-[#D97706]">
+              <div class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                TÓTEMS
+              </div>
+              <div class="tabular-kpi text-xl sm:text-2xl font-black text-[#D97706]">
+                4/4
+              </div>
+              <div class="text-[11px] font-bold text-slate-700 leading-snug">
+                100% online • Botón SOS y QR activos — Puente Piedra
+              </div>
+              <div class="text-[10px] font-semibold text-slate-500">
+                Óvalo PP • Lecaros • San Juan • Copacabana
+              </div>
+            </div>
+          </div>
+
+          <!-- Consulta de Placa y Habilitación ATU -->
+          <div class="bento-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Consulta de Placa y Habilitación ATU
+              </h2>
+              <span class="text-[10px] font-extrabold bg-[#FFF3F6] text-[#D81B46] border border-[#F3D5DD] px-2.5 py-0.5 rounded-full">
+                Padrón Escolar / Urbano
+              </span>
+            </div>
+            <div class="flex gap-2">
+              <input id="plate-query-input" type="text" placeholder="Ej: A4X-710 o C8F-492"
+                class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold uppercase text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]" />
+              <button type="button" onclick="checkPlateStatus()"
+                class="btn-crimson text-white text-xs font-extrabold px-4 py-2 rounded-xl shrink-0">
+                Verificar
+              </button>
+            </div>
+            <div id="plate-query-result" class="rounded-xl bg-[#F8FAFC] border border-slate-200 p-2.5 text-[11px] text-slate-800">
+              Consulta <strong>A4X-710</strong> (no habilitado / reincidente) o <strong>C8F-492</strong> (habilitado con observación de medio pasaje).
+            </div>
+          </div>
+
+          <!-- Emisión de Acta de Fiscalización ATU -->
+          <form id="acta-issue-form" onsubmit="issueNewActa(event)" class="bento-card p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Emisión de Acta de Fiscalización ATU
+              </h2>
+              <span class="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                Trazabilidad Central
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="acta-plate-input" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Placa Vehicular
+                </label>
+                <input id="acta-plate-input" type="text" required placeholder="Ej: A4X-710"
+                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold uppercase bg-white" />
+              </div>
+              <div>
+                <label for="acta-hub-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Punto / Paradero en Puente Piedra
+                </label>
+                <select id="acta-hub-select"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                  <option value="Panamericana Norte Km 25">Panamericana Norte Km 25</option>
+                  <option value="Paradero Shangri-La">Paradero Shangri-La</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="acta-cause-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                Infracción / Causal de Fiscalización
+              </label>
+              <select id="acta-cause-select"
+                class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                <option value="Servicio escolar sin autorización ATU">Servicio escolar sin autorización ATU</option>
+                <option value="Cobro indebido o negativa de medio pasaje escolar">Cobro indebido o negativa de medio pasaje escolar</option>
+                <option value="Embarque o desembarque escolar fuera de paradero">Embarque o desembarque escolar fuera de paradero</option>
+                <option value="Control preventivo conforme a normativa">Control preventivo conforme a normativa</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="acta-detail-input" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                Detalle / Evidencia de Campo
+              </label>
+              <input id="acta-detail-input" type="text" placeholder="Ej: Corroborado con reportes de sensores en hora punta..."
+                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium bg-white" />
+            </div>
+
+            <button type="submit"
+              class="w-full btn-crimson text-white text-xs font-extrabold py-2.5 rounded-xl uppercase tracking-wide">
+              Emitir y Registrar Acta ATU
+            </button>
+          </form>
+
+          <!-- Listado de Actas con Filtros por Zona/Paradero y Estado -->
+          <div class="bento-card p-4 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Actas Emitidas en Jornada
+              </h3>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="actas-zone-filter" onchange="renderIssuedActas()" aria-label="Filtrar actas por zona"
+                  class="border border-slate-200 bg-[#F8FAFC] text-slate-900 text-[11px] font-bold rounded-xl px-2.5 py-1">
+                  <option value="all">Todas las zonas</option>
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                </select>
+                <select id="actas-status-filter" onchange="renderIssuedActas()" aria-label="Filtrar actas por estado"
+                  class="border border-slate-200 bg-[#F8FAFC] text-slate-900 text-[11px] font-bold rounded-xl px-2.5 py-1">
+                  <option value="all">Todos los estados</option>
+                  <option value="Registrada">Registrada</option>
+                  <option value="Derivada ATU">Derivada ATU</option>
+                  <option value="Notificada">Notificada</option>
+                </select>
+              </div>
+            </div>
+            <div id="issued-actas-list" class="space-y-2 text-xs"></div>
+          </div>
+        </div>
+
+        <!-- 2. MAPAS: PUENTE PIEDRA INTERACTIVO + MAPA DE CALOR + OFFLINE PP -->
+        <div id="tab-inspector-mapas" class="hidden space-y-3.5">
+          <div class="bento-card p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Mapa Interactivo y Mapa de Calor • Puente Piedra
+                </h2>
+                <p id="map-engine-caption" class="text-[11px] text-slate-500">
+                  Congestión, tráfico y presencia escolar en paraderos clave
+                </p>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="adjustMapZoom(1)" title="Acercar"
+                  class="w-8 h-8 rounded-xl border border-slate-200 bg-[#F8FAFC] text-slate-900 font-black text-sm flex items-center justify-center">
+                  +
+                </button>
+                <button type="button" onclick="adjustMapZoom(-1)" title="Alejar"
+                  class="w-8 h-8 rounded-xl border border-slate-200 bg-[#F8FAFC] text-slate-900 font-black text-sm flex items-center justify-center">
+                  −
+                </button>
+                <button type="button" onclick="recenterPuentePiedra()" title="Centrar en Puente Piedra"
+                  class="px-2.5 h-8 rounded-xl border border-[#F3D5DD] bg-[#FFF3F6] text-[#D81B46] font-extrabold text-[11px] flex items-center justify-center">
+                  PP
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input id="map-search-input" type="text" oninput="filterAndFocusHub(this.value)"
+                placeholder="Buscar paradero (Óvalo, Lecaros, San Juan, Copacabana...)"
+                class="border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-medium bg-white focus:outline-none focus:ring-2 focus:ring-[#D81B46]" />
+
+              <div class="flex items-center gap-1">
+                <button type="button" id="layer-btn-streets" onclick="setMapLayerMode('streets')"
+                  class="chip-active flex-1 py-1.5 px-2 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900 transition">
+                  Calles
+                </button>
+                <button type="button" id="layer-btn-satellite" onclick="setMapLayerMode('satellite')"
+                  class="flex-1 py-1.5 px-2 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900 transition">
+                  Satélite
+                </button>
+                <button type="button" id="layer-btn-offline" onclick="setMapLayerMode('offline')"
+                  class="flex-1 py-1.5 px-2 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900 transition">
+                  Offline PP
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 bg-[#FFF3F6] border border-[#F3D5DD] rounded-xl px-3 py-2">
+              <label class="flex items-center gap-2 text-xs font-extrabold text-slate-900 cursor-pointer">
+                <input id="heatmap-toggle-checkbox" type="checkbox" checked onchange="toggleHeatmapVisibility(this.checked)"
+                  class="w-4 h-4 accent-[#D81B46] rounded" />
+                <span>Mapa de calor: tráfico, congestión y presencia de personas</span>
+              </label>
+              <span id="selected-hub-badge" class="text-[10px] font-extrabold text-[#A81134] shrink-0">
+                Óvalo Puente Piedra
+              </span>
+            </div>
+
+            <div id="pp-leaflet-map" class="border border-slate-200"></div>
+            <canvas id="pp-offline-canvas" class="hidden border border-slate-200"></canvas>
+
+            <div id="pp-hub-chips" class="flex flex-wrap gap-1.5 pt-0.5"></div>
+
+            <div id="selected-hub-detail" class="kpi-tile-slate p-3 text-xs space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- 3. ALERTAS: FEED OPERATIVO EN TIEMPO REAL DE SENSORES Y TÓTEMS -->
+        <div id="tab-inspector-alertas" class="hidden space-y-3">
+          <div class="bento-card p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Feed de Alertas y Reportes de Sensores ATU
+                </h2>
+                <p class="text-[11px] text-slate-500">
+                  Reportes de Apoderado, Estudiante y tótems en Puente Piedra
+                </p>
+              </div>
+              <button type="button" onclick="syncAllAlertsToAtuWeb()"
+                class="btn-crimson text-white text-[11px] font-extrabold px-3 py-1.5 rounded-xl">
+                Sincronizar Central ATU
+              </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="alert-filter-all" onclick="setAlertFilter('all')"
+                class="chip-active px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900">
+                Todas
+              </button>
+              <button type="button" id="alert-filter-Pendiente" onclick="setAlertFilter('Pendiente')"
+                class="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900">
+                Pendientes
+              </button>
+              <button type="button" id="alert-filter-Derivada" onclick="setAlertFilter('Derivada')"
+                class="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900">
+                Derivadas
+              </button>
+              <button type="button" id="alert-filter-Atendida" onclick="setAlertFilter('Atendida')"
+                class="px-2.5 py-1 rounded-xl border border-slate-200 text-[11px] font-extrabold bg-white text-slate-900">
+                Atendidas
+              </button>
+            </div>
+          </div>
+
+          <div id="inspector-alerts-feed" class="space-y-2.5"></div>
+        </div>
+
+        <!-- 4. TURNOS: ASIGNAR/DERIVAR, RUTINA DETALLADA CON VER DETALLE E INFORME DEL DÍA -->
+        <div id="tab-inspector-turnos" class="hidden space-y-3.5">
+
+          <!-- Asignación y Derivación de Turnos -->
+          <div class="bento-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Asignar o Derivar Turno en Zona
+              </h2>
+              <span class="text-[10px] font-extrabold bg-[#FFF3F6] text-[#D81B46] border border-[#F3D5DD] px-2.5 py-0.5 rounded-full">
+                Relevo Operativo ATU
+              </span>
+            </div>
+            <p class="text-[11px] text-slate-500">
+              Asigna o deriva turnos entre puntos de Puente Piedra registrando el fiscalizador, franja y motivo.
+            </p>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <select id="shift-zone-select"
+                class="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                <option value="Av. Lecaros">Av. Lecaros</option>
+                <option value="I.E. San Juan">I.E. San Juan</option>
+                <option value="Paradero Copacabana">Paradero Copacabana</option>
+              </select>
+
+              <select id="shift-target-inspector"
+                class="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                <option value="Insp. Marco Quispe (ATU-2026-410)">Insp. Marco Quispe (ATU-2026-410)</option>
+                <option value="Insp. Lucía Paredes (ATU-2026-415)">Insp. Lucía Paredes (ATU-2026-415)</option>
+                <option value="Insp. David Mendoza (ATU-2026-421)">Insp. David Mendoza (ATU-2026-421)</option>
+                <option value="Insp. Carmen Pilar (ATU-2026-SEG)">Insp. Carmen Pilar (ATU-2026-SEG)</option>
+              </select>
+
+              <select id="shift-slot-select"
+                class="border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                <option value="06:45 - 10:30 AM (Ingreso Escolar)">06:45 - 10:30 AM (Ingreso Escolar)</option>
+                <option value="12:00 - 15:00 PM (Salida Intermedia)">12:00 - 15:00 PM (Salida Intermedia)</option>
+                <option value="16:30 - 19:30 PM (Retorno Vespertino)">16:30 - 19:30 PM (Retorno Vespertino)</option>
+              </select>
+            </div>
+
+            <div class="flex gap-2">
+              <input id="shift-derivation-reason" type="text" placeholder="Motivo de asignación o derivación (ej: relevo en zona escolar)"
+                class="flex-1 border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium bg-white" />
+              <button type="button" onclick="assignOrDeriveShift()"
+                class="btn-crimson text-white text-xs font-extrabold px-4 py-2 rounded-xl shrink-0">
+                Asignar / Derivar
+              </button>
+            </div>
+
+            <div id="active-shifts-list" class="space-y-2 pt-1 text-xs"></div>
+          </div>
+
+          <!-- Rutina Detallada del Fiscalizador ATU con Botón "Ver detalle" por Tarea -->
+          <div class="bento-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Rutina Detallada del Fiscalizador ATU
+                </h3>
+                <p class="text-[11px] text-slate-500">
+                  Marca tareas completadas o abre <strong>Ver detalle</strong> para revisar protocolo, zona y entregable
+                </p>
+              </div>
+              <span id="routine-progress-label" class="text-[11px] font-extrabold text-[#D81B46] shrink-0">
+                2/4 completadas
+              </span>
+            </div>
+
+            <div id="inspector-routine-list" class="space-y-2 text-xs"></div>
+
+            <!-- Panel desplegable de detalle de tarea seleccionada -->
+            <div id="routine-detail-panel" class="hidden rounded-2xl bg-[#0B1221] text-white p-3.5 text-xs space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span id="routine-detail-code" class="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full bg-[#D81B46]">
+                  TAREA
+                </span>
+                <button type="button" onclick="closeRoutineDetailPanel()" class="text-[11px] font-bold text-rose-200 hover:underline">
+                  Cerrar detalle
+                </button>
+              </div>
+              <div id="routine-detail-title" class="font-extrabold text-sm text-white"></div>
+              <div id="routine-detail-meta" class="text-[11px] text-rose-200 font-semibold"></div>
+              <p id="routine-detail-protocol" class="text-[11px] text-slate-200 leading-relaxed"></p>
+              <div id="routine-detail-deliverable" class="text-[11px] font-bold text-emerald-300 pt-0.5"></div>
+            </div>
+
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="generateFullDayReport()"
+                class="flex-1 min-w-[160px] btn-crimson text-white text-xs font-extrabold py-2.5 px-3 rounded-xl">
+                Generar Informe de Todo el Día
+              </button>
+              <button type="button" onclick="sendDayReportToCentral()"
+                class="flex-1 min-w-[160px] py-2.5 px-3 rounded-xl border border-[#D81B46] bg-[#FFF3F6] text-[#A81134] text-xs font-extrabold hover:bg-rose-100 transition">
+                Enviar Informe del Día a la Central
+              </button>
+            </div>
+
+            <pre id="full-day-report-output" class="rounded-xl bg-[#0B1221] text-slate-100 p-3 text-[11px] whitespace-pre-wrap leading-relaxed font-mono">Presiona "Generar Informe de Todo el Día" para consolidar actas, turnos, alertas y cumplimiento de la jornada.</pre>
+          </div>
+        </div>
+
+        <!-- 5. MÉTRICAS: GRÁFICOS DE BARRAS VERTICALES Y HORIZONTALES (UMBRAL 85%) -->
+        <div id="tab-inspector-metricas" class="hidden space-y-3.5">
+          <div class="bento-card p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div>
+                <div class="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#D81B46] bg-[#FFF3F6] border border-[#F3D5DD] px-2.5 py-0.5 rounded-full mb-1">
+                  <span>Telemetría Operativa ATU</span>
+                  <span>•</span>
+                  <span>Umbral 85%</span>
+                </div>
+                <h2 class="text-sm sm:text-base font-black text-slate-900">
+                  Métricas de Cumplimiento • Puente Piedra
+                </h2>
+                <p class="text-[11px] text-slate-500">
+                  Pasa el cursor o toca cualquier barra para ver brecha frente al 85%, actas y cobertura
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                <select id="metrics-zone-filter" onchange="renderMetricsBars()"
+                  class="border border-slate-200 bg-[#F8FAFC] text-slate-900 text-xs font-bold rounded-xl px-2.5 py-1.5 focus:outline-none focus:ring-2 focus:ring-[#D81B46]">
+                  <option value="all">Todas las zonas (4)</option>
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                </select>
+
+                <div class="flex items-center gap-1 bg-[#F8FAFC] p-1 rounded-xl border border-slate-200">
+                  <button type="button" id="period-btn-today" onclick="setMetricsPeriod('today')"
+                    class="chip-active px-3 py-1 rounded-lg text-xs font-extrabold text-slate-900 transition">
+                    Hoy
+                  </button>
+                  <button type="button" id="period-btn-week" onclick="setMetricsPeriod('week')"
+                    class="px-3 py-1 rounded-lg text-xs font-extrabold text-slate-900 transition">
+                    Semana
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="kpi-tile-slate p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+              <div class="flex flex-wrap items-center gap-3">
+                <span class="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+                  <span>≥ 85% Cumple</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                  <span>80%–84% Cerca</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-bold text-slate-800">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#D81B46]"></span>
+                  <span>&lt; 80% Brecha</span>
+                </span>
+              </div>
+              <span id="metrics-period-summary" class="font-black text-[#D81B46]">
+                Corte Hoy • Promedio 80% (Meta 85%)
+              </span>
+            </div>
+
+            <div id="metrics-active-inspector" class="rounded-2xl bg-[#0B1221] text-white px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2">
+              <div id="metrics-inspector-title" class="font-extrabold text-white">
+                Óvalo Puente Piedra • Cumplimiento Normativo
+              </div>
+              <div id="metrics-inspector-detail" class="text-[11px] text-rose-200 font-semibold">
+                Referencia 85% • Selecciona una barra para inspeccionar
+              </div>
+            </div>
+
+            <div class="space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                  1. Cumplimiento por Paradero (Barras Verticales • Meta 85%)
+                </span>
+                <span class="text-[10px] font-bold text-slate-500">Línea punteada = 85%</span>
+              </div>
+              <div id="hub-vertical-bar-chart" class="v-chart-shell"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                  2. Brecha Frente al Umbral 85% por Paradero
+                </span>
+                <span class="text-[10px] font-bold text-[#D81B46]">Sensores + Actas ATU</span>
+              </div>
+              <div id="hub-bar-charts" class="space-y-3 pt-1"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 space-y-2.5">
+              <div class="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                3. Cumplimiento por Franja Horaria Escolar (Meta 85%)
+              </div>
+              <div id="slot-bar-charts" class="space-y-2.5 pt-1"></div>
+            </div>
+
+            <div class="pt-2 border-t border-slate-200 space-y-2.5">
+              <div class="text-[11px] font-black uppercase tracking-wider text-slate-900">
+                4. Indicadores Operativos Clave ATU (Meta 85%)
+              </div>
+              <div id="kpi-bar-charts" class="space-y-2.5 pt-1"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ================================================================= -->
+      <!-- MÓDULO SENSORES (APODERADO / ESTUDIANTE): RUTAS, REPORTAR, PULSO  -->
+      <!-- ================================================================= -->
+      <div id="sensor-section" class="hidden space-y-3.5">
+
+        <div class="bento-card p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="alcole-squircle alcole-squircle-sm w-12 h-12 flex items-center justify-center">
+              <span class="alcole-dot-ping"></span>
+              <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M22 10l-10-5L2 10l10 5 10-5z" />
+                <path d="M6 12v5c0 1.66 2.69 3 6 3s6-1.34 6-3v-5" />
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <span class="inline-block bg-[#D81B46] text-white text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full mb-1">
+                SENSOR ESCOLAR • B2G ATU
+              </span>
+              <div id="sensor-card-name" class="text-sm font-black text-slate-900 truncate">
+                Apoderado Sensor
+              </div>
+              <div class="text-[11px] font-semibold text-slate-500 truncate">
+                Jurisdicción: Puente Piedra – Lima • Beneficiario: ATU
+              </div>
+              <span id="sensor-card-dni" class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-[#F8FAFC] border border-slate-200 text-[10px] font-extrabold text-slate-800">
+                DNI: 45891234
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 1. RUTAS -->
+        <div id="tab-sensor-rutas" class="space-y-3">
+          <div class="bento-card p-4 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Rutas y Paraderos en Puente Piedra
+              </h2>
+              <span class="text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                Red de Sensores Activa
+              </span>
+            </div>
+
+            <div class="space-y-2 text-xs">
+              <div class="kpi-tile-slate p-3">
+                <div class="flex items-center justify-between font-extrabold text-slate-900">
+                  <span>Corredor PP-01 • Óvalo Puente Piedra – Av. Lecaros</span>
+                  <span class="text-[10px] text-[#D81B46]">06:45 – 08:15 AM</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">
+                  Paraderos monitoreados: Óvalo Puente Piedra, Av. Lecaros y accesos escolares cercanos.
+                </p>
+              </div>
+
+              <div class="kpi-tile-slate p-3">
+                <div class="flex items-center justify-between font-extrabold text-slate-900">
+                  <span>Corredor PP-02 • I.E. San Juan – Paradero Copacabana</span>
+                  <span class="text-[10px] text-[#D81B46]">12:15 – 18:30 PM</span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-1">
+                  Paraderos monitoreados: Exterior I.E. San Juan y Paradero Copacabana.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. REPORTAR: FLUJO OBLIGATORIO DE DOS PASOS -->
+        <div id="tab-sensor-reportar" class="hidden space-y-3.5">
+
+          <form id="general-day-report-form" onsubmit="submitGeneralDayReport(event)" class="bento-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-black uppercase tracking-wider text-[#D81B46]">
+                  Paso 1 Obligatorio • Diario
+                </span>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Reporte General del Día a Central Web ATU
+                </h2>
+              </div>
+              <span id="step1-status-badge" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF3F6] text-[#D81B46] border border-[#F3D5DD]">
+                Pendiente hoy
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="gen-hub-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Paradero / Zona Principal Hoy
+                </label>
+                <select id="gen-hub-select"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="gen-congestion-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Condición General de Tráfico / Afluencia
+                </label>
+                <select id="gen-congestion-select"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                  <option value="Tráfico fluido y afluencia controlada">Tráfico fluido y afluencia controlada</option>
+                  <option value="Congestión moderada en hora escolar">Congestión moderada en hora escolar</option>
+                  <option value="Congestión alta y alta presencia de personas">Congestión alta y alta presencia de personas</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label for="gen-summary-input" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                Observación General del Día
+              </label>
+              <input id="gen-summary-input" type="text" required
+                placeholder="Ej: Recorrido completado; medio pasaje respetado en la mayoría de unidades."
+                class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium bg-white" />
+            </div>
+
+            <button type="submit"
+              class="w-full btn-crimson text-white text-xs font-extrabold py-2.5 rounded-xl uppercase tracking-wide">
+              Enviar Reporte General del Día a Central Web ATU
+            </button>
+          </form>
+
+          <div id="step2-locked-card" class="kpi-tile-slate p-4 border-dashed space-y-1.5">
+            <div class="text-[10px] font-black uppercase tracking-wider text-slate-500">
+              Paso 2 Bloqueado • Incidencia Puntual
+            </div>
+            <p class="text-xs font-bold text-slate-900">
+              Completa primero el <strong>Reporte General del Día</strong> para habilitar el reporte de incidencias puntuales.
+            </p>
+          </div>
+
+          <form id="specific-incident-form" onsubmit="submitSpecificIncident(event)" class="hidden bento-card p-4 space-y-3">
+            <div>
+              <span class="text-[10px] font-black uppercase tracking-wider text-emerald-700">
+                Paso 2 Habilitado • Incidencia Puntual
+              </span>
+              <h3 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                Reportar Incidencia Puntual a la ATU
+              </h3>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label for="inc-hub-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Paradero / Punto del Incidente
+                </label>
+                <select id="inc-hub-select"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                </select>
+              </div>
+
+              <div>
+                <label for="inc-type-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Tipo de Incidencia
+                </label>
+                <select id="inc-type-select"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-semibold bg-white">
+                  <option value="Incumplimiento / rechazo de medio pasaje">Incumplimiento / rechazo de medio pasaje</option>
+                  <option value="Unidad informal / sin autorización ATU">Unidad informal / sin autorización ATU</option>
+                  <option value="Paradero congestionado o bloqueado">Paradero congestionado o bloqueado</option>
+                  <option value="Riesgo vial o seguridad en paradero">Riesgo vial o seguridad en paradero</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label for="inc-plate-input" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Placa (Opc.)
+                </label>
+                <input id="inc-plate-input" type="text" placeholder="C8F-492"
+                  class="w-full border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold uppercase bg-white" />
+              </div>
+              <div class="col-span-2">
+                <label for="inc-notes-input" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Descripción Puntual
+                </label>
+                <input id="inc-notes-input" type="text" required placeholder="Describe lo ocurrido en el paradero..."
+                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium bg-white" />
+              </div>
+            </div>
+
+            <button type="submit"
+              class="w-full btn-crimson text-white text-xs font-extrabold py-2.5 rounded-xl uppercase tracking-wide">
+              Enviar Incidencia Puntual a la ATU
+            </button>
+          </form>
+        </div>
+
+        <!-- 3. PULSO: ENCUESTA SEMANAL -->
+        <div id="tab-sensor-pulso" class="hidden">
+          <div class="bento-card p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-xs font-black uppercase tracking-wider text-slate-900">
+                  Pulso Semanal de Cumplimiento
+                </h2>
+                <p class="text-[11px] text-slate-500">
+                  Registro habilitado una vez por semana para la ATU
+                </p>
+              </div>
+              <span id="pulse-week-badge" class="text-[10px] font-extrabold bg-[#FFF3F6] text-[#D81B46] border border-[#F3D5DD] px-2.5 py-0.5 rounded-full">
+                1 vez / semana
+              </span>
+            </div>
+
+            <form id="pulse-weekly-form" onsubmit="submitWeeklyPulseVote(event)" class="space-y-3 text-xs">
+              <div>
+                <label for="pulse-hub-select" class="block text-[10px] font-extrabold uppercase text-slate-500 mb-1">
+                  Paradero evaluado esta semana
+                </label>
+                <select id="pulse-hub-select"
+                  class="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold bg-white">
+                  <option value="Óvalo Puente Piedra">Óvalo Puente Piedra</option>
+                  <option value="Av. Lecaros">Av. Lecaros</option>
+                  <option value="I.E. San Juan">I.E. San Juan</option>
+                  <option value="Paradero Copacabana">Paradero Copacabana</option>
+                </select>
+              </div>
+
+              <fieldset class="space-y-1.5">
+                <legend class="text-[11px] font-bold text-slate-900 mb-1">
+                  ¿Cómo estuvo el cumplimiento normativo en tu ruta esta semana?
+                </legend>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer has-[:checked]:bg-[#FFF3F6] has-[:checked]:border-[#D81B46]">
+                  <input type="radio" name="weeklyPulseAnswer" value="cumple" checked class="accent-[#D81B46]" />
+                  <span class="font-semibold text-slate-900">Medio pasaje respetado y paraderos en orden</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer has-[:checked]:bg-[#FFF3F6] has-[:checked]:border-[#D81B46]">
+                  <input type="radio" name="weeklyPulseAnswer" value="medio_pasaje" class="accent-[#D81B46]" />
+                  <span class="font-semibold text-slate-900">Problemas con cobro o respeto del medio pasaje</span>
+                </label>
+                <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 bg-white cursor-pointer has-[:checked]:bg-[#FFF3F6] has-[:checked]:border-[#D81B46]">
+                  <input type="radio" name="weeklyPulseAnswer" value="informalidad" class="accent-[#D81B46]" />
+                  <span class="font-semibold text-slate-900">Unidades informales o congestión excesiva</span>
+                </label>
+              </fieldset>
+
+              <button type="submit"
+                class="w-full btn-crimson text-white text-xs font-extrabold py-2.5 rounded-xl uppercase tracking-wide">
+                Enviar Pulso Semanal
+              </button>
+            </form>
+
+            <div id="pulse-weekly-done-box" class="hidden rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 text-xs space-y-1">
+              <div class="font-extrabold text-emerald-900">
+                Pulso semanal enviado para esta semana
+              </div>
+              <p id="pulse-weekly-done-text" class="text-[11px] text-emerald-800"></p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- BARRA DE NAVEGACIÓN INFERIOR CARMESÍ PERSISTENTE                    -->
+    <!-- =================================================================== -->
+    <nav class="bottom-nav-crimson fixed bottom-0 inset-x-0 z-40">
+      <div class="max-w-3xl mx-auto px-2 py-1.5">
+
+        <div id="bottom-nav-inspector" class="grid grid-cols-5 gap-1 text-center">
+          <button type="button" id="nav-ins-actas" onclick="setInspectorTab('actas')"
+            class="nav-tab-btn nav-tab-active py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+              <polyline points="14 2 14 8 20 8" />
+              <path d="M9 15l2 2 4-4" />
+            </svg>
+            <span>Actas</span>
+          </button>
+
+          <button type="button" id="nav-ins-mapas" onclick="setInspectorTab('mapas')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" />
+              <line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span>Mapas</span>
+          </button>
+
+          <button type="button" id="nav-ins-alertas" onclick="setInspectorTab('alertas')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+              <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+            </svg>
+            <span>Alertas</span>
+          </button>
+
+          <button type="button" id="nav-ins-turnos" onclick="setInspectorTab('turnos')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span>Turnos</span>
+          </button>
+
+          <button type="button" id="nav-ins-metricas" onclick="setInspectorTab('metricas')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10" />
+              <line x1="12" y1="20" x2="12" y2="4" />
+              <line x1="6" y1="20" x2="6" y2="14" />
+            </svg>
+            <span>Métricas</span>
+          </button>
+        </div>
+
+        <div id="bottom-nav-sensor" class="hidden grid-cols-3 gap-1 text-center">
+          <button type="button" id="nav-sen-rutas" onclick="setSensorTab('rutas')"
+            class="nav-tab-btn nav-tab-active py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+            </svg>
+            <span>Rutas</span>
+          </button>
+
+          <button type="button" id="nav-sen-reportar" onclick="setSensorTab('reportar')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 20h9" />
+              <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span>Reportar</span>
+          </button>
+
+          <button type="button" id="nav-sen-pulso" onclick="setSensorTab('pulso')"
+            class="nav-tab-btn py-1.5 px-1 flex flex-col items-center justify-center text-[10px] font-extrabold">
+            <svg class="w-4 h-4 mb-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+            </svg>
+            <span>Pulso</span>
+          </button>
+        </div>
+
+      </div>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL SOS DE EMERGENCIA CON CUENTA REGRESIVA Y DESPACHO INMEDIATO     -->
+  <!-- ===================================================================== -->
+  <div id="sos-countdown-modal" class="hidden fixed inset-0 z-50 bg-[#0B1221]/75 flex items-center justify-center p-4">
+    <div class="bento-card max-w-sm w-full p-5 text-center space-y-3.5 border-2 border-[#D81B46]">
+      <div class="alcole-squircle w-12 h-12 mx-auto flex items-center justify-center text-white font-black text-xs">
+        <span class="alcole-dot-ping"></span>
+        SOS
+      </div>
+      <h2 class="text-base font-black text-slate-900">
+        Despacho de Emergencia ATU
+      </h2>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Enviando alerta inmediata a Central ATU y Serenazgo Puente Piedra en <strong id="sos-sec-counter" class="text-[#D81B46] text-sm">3</strong> segundos...
+      </p>
+      <div id="sos-sent-confirmation" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-2.5 text-[11px] font-bold text-emerald-900">
+        Alerta SOS despachada con ubicación en Puente Piedra.
+      </div>
+      <div class="flex gap-2">
+        <button type="button" onclick="cancelSosCountdown()"
+          class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-extrabold text-slate-900">
+          Cancelar
+        </button>
+        <button type="button" onclick="dispatchSosNow()"
+          class="flex-1 btn-crimson text-white py-2.5 rounded-xl text-xs font-extrabold">
+          Enviar Ahora
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN PARA CERRAR SESIÓN ("SALIR")                    -->
+  <!-- ===================================================================== -->
+  <div id="logout-confirm-modal" class="hidden fixed inset-0 z-50 bg-[#0B1221]/70 flex items-center justify-center p-4">
+    <div class="bento-card max-w-sm w-full p-5 space-y-3.5">
+      <div class="text-xs font-black uppercase tracking-wider text-[#D81B46]">
+        Cerrar Sesión Operativa
+      </div>
+      <h2 class="text-sm font-black text-slate-900">
+        ¿Deseas salir de AlCole - Puente Seguro?
+      </h2>
+      <p class="text-xs text-slate-500 leading-relaxed">
+        Volverás a la pantalla de acceso manteniendo tus actas, turnos, alertas y reportes registrados en la sesión.
+      </p>
+      <div class="flex gap-2 pt-1">
+        <button type="button" onclick="closeLogoutModal()"
+          class="flex-1 py-2.5 rounded-xl border border-slate-200 bg-[#F8FAFC] text-xs font-extrabold text-slate-900">
+          Continuar aquí
+        </button>
+        <button type="button" onclick="executeLogoutToAuth()"
+          class="flex-1 btn-crimson text-white py-2.5 rounded-xl text-xs font-extrabold">
+          Sí, salir
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_PULSE_KEY = 'alcole_pp_weekly_pulse_v5';
+    const STORAGE_GEN_REPORT_KEY = 'alcole_pp_daily_general_report_v5';
+
+    const PUENTE_PIEDRA_HUBS = [
+      {
+        id: 'ovalo-pp',
+        name: 'Óvalo Puente Piedra',
+        lat: -11.8685,
+        lng: -77.0715,
+        nx: 0.46,
+        ny: 0.68,
+        intensity: 0.96,
+        traffic: 'Congestión alta y tráfico intenso',
+        crowds: 'Alta presencia de escolares y pasajeros',
+        note: 'Punto crítico de convergencia vehicular y control ATU.'
+      },
+      {
+        id: 'av-lecaros',
+        name: 'Av. Lecaros',
+        lat: -11.8648,
+        lng: -77.0682,
+        nx: 0.56,
+        ny: 0.44,
+        intensity: 0.88,
+        traffic: 'Tráfico denso en horario de ingreso y salida',
+        crowds: 'Presencia elevada de familias y escolares',
+        note: 'Corredor con alta demanda de transporte escolar y urbano.'
+      },
+      {
+        id: 'ie-san-juan',
+        name: 'I.E. San Juan',
+        lat: -11.8612,
+        lng: -77.0748,
+        nx: 0.34,
+        ny: 0.32,
+        intensity: 0.78,
+        traffic: 'Flujo regulado con picos en entrada/salida',
+        crowds: 'Concentración escolar en veredas y paraderos',
+        note: 'Entorno educativo prioritario para fiscalización preventiva.'
+      },
+      {
+        id: 'paradero-copacabana',
+        name: 'Paradero Copacabana',
+        lat: -11.8554,
+        lng: -77.0762,
+        nx: 0.68,
+        ny: 0.56,
+        intensity: 0.84,
+        traffic: 'Congestión puntual por embarque y desembarque',
+        crowds: 'Flujo constante de usuarios en paradero',
+        note: 'Monitoreo activo de paraderos y cumplimiento de medio pasaje.'
+      },
+      {
+        id: 'pan-norte-km25',
+        name: 'Panamericana Norte Km 25',
+        lat: -11.8722,
+        lng: -77.0694,
+        nx: 0.52,
+        ny: 0.82,
+        intensity: 0.90,
+        traffic: 'Tráfico troncal elevado',
+        crowds: 'Desplazamiento interdistrital y paraderos troncales',
+        note: 'Eje troncal adyacente en Puente Piedra.'
+      },
+      {
+        id: 'paradero-shangri-la',
+        name: 'Paradero Shangri-La',
+        lat: -11.8588,
+        lng: -77.0655,
+        nx: 0.76,
+        ny: 0.28,
+        intensity: 0.70,
+        traffic: 'Congestión moderada',
+        crowds: 'Afluencia vecinal y escolar',
+        note: 'Punto complementario en sector este de Puente Piedra.'
+      }
+    ];
+
+    const INSPECTOR_ROUTINE_TASKS = [
+      {
+        id: 'RT-01',
+        time: '06:45 AM',
+        title: 'Verificación de habilitación y credenciales ATU',
+        zone: 'Óvalo Puente Piedra • Av. Lecaros',
+        checked: true,
+        protocol: 'Fiscalizar autorización vigente, tarjeta de circulación y condiciones de seguridad en unidades escolares y urbanas.',
+        deliverable: 'Registro de placas verificadas y actas preventivas emitidas en la franja matinal.'
+      },
+      {
+        id: 'RT-02',
+        time: '07:30 AM',
+        title: 'Supervisión de medio pasaje y paraderos seguros',
+        zone: 'I.E. San Juan • Entorno Escolar',
+        checked: true,
+        protocol: 'Atender alertas de sensores de estudiantes y apoderados sobre cobro de medio pasaje y ascenso en zona autorizada.',
+        deliverable: 'Triaje de alertas de sensores y constancia de cumplimiento normativo escolar.'
+      },
+      {
+        id: 'RT-03',
+        time: '12:15 PM',
+        title: 'Despeje de congestión y embarque en paradero',
+        zone: 'Paradero Copacabana',
+        checked: false,
+        protocol: 'Evitar bloqueo de paraderos modulares, ordenar embarque/desembarque y coordinar relevo ante congestión vehicular.',
+        deliverable: 'Reporte de fluidez en paradero y derivación de turno si se requiere refuerzo.'
+      },
+      {
+        id: 'RT-04',
+        time: '18:00 PM',
+        title: 'Cierre de jornada y remisión de informe a Central ATU',
+        zone: 'Jurisdicción Puente Piedra',
+        checked: false,
+        protocol: 'Consolidar actas emitidas, incidencias atendidas de sensores y derivaciones de turno para el cierre institucional.',
+        deliverable: 'Informe de todo el día transmitido a la Central ATU.'
+      }
+    ];
+
+    const state = {
+      authMode: 'login',
+      role: 'inspector',
+      userId: 'ATU-2026-SEG',
+      userName: 'Inspector ATU – Unidad 402',
+      assignedHub: 'Óvalo Puente Piedra',
+      inspectorTab: 'actas',
+      sensorTab: 'rutas',
+      mapLayer: 'streets',
+      heatmapEnabled: true,
+      selectedHubId: 'ovalo-pp',
+      metricsPeriod: 'today',
+      alertFilter: 'all',
+      selectedRoutineId: null,
+      generalReportSubmittedToday: false,
+      generalReportSummary: '',
+      weeklyPulseCompletedKey: null,
+      weeklyPulseSummary: '',
+      actas: [
+        { code: 'ACT-301', plate: 'A4X-710', hub: 'Óvalo Puente Piedra', cause: 'Servicio escolar sin autorización ATU', detail: 'Intervención en hora punta matutina.', status: 'Registrada' },
+        { code: 'ACT-300', plate: 'C8F-492', hub: 'Av. Lecaros', cause: 'Cobro indebido o negativa de medio pasaje escolar', detail: 'Respaldado por reporte de sensor estudiantil.', status: 'Derivada ATU' }
+      ],
+      alerts: [
+        {
+          id: 'SEN-901',
+          time: '07:12 AM',
+          hub: 'Óvalo Puente Piedra',
+          type: 'Incumplimiento / rechazo de medio pasaje',
+          plate: 'C8F-492',
+          detail: 'Reporte de sensor estudiantil sobre cobro superior al medio pasaje.',
+          sensor: 'Estudiante • DNI 72948105',
+          status: 'Pendiente'
+        },
+        {
+          id: 'SEN-902',
+          time: '07:24 AM',
+          hub: 'Av. Lecaros',
+          type: 'Unidad informal / sin autorización ATU',
+          plate: 'A4X-710',
+          detail: 'Reporte de apoderado por unidad captando escolares sin habilitación.',
+          sensor: 'Apoderado • DNI 45891234',
+          status: 'Pendiente'
+        }
+      ],
+      shifts: [
+        { hub: 'Óvalo Puente Piedra', inspector: 'Insp. Carmen Pilar (ATU-2026-SEG)', slot: '06:45 - 10:30 AM (Ingreso Escolar)', reason: 'Turno base de fiscalización' },
+        { hub: 'Av. Lecaros', inspector: 'Insp. Marco Quispe (ATU-2026-410)', slot: '06:45 - 10:30 AM (Ingreso Escolar)', reason: 'Cobertura zona escolar' }
+      ],
+      fullDayReportText: 'Presiona "Generar Informe de Todo el Día" para consolidar actas, turnos, alertas y cumplimiento de la jornada.'
+    };
+
+    let leafletMap = null;
+    let leafletTileLayer = null;
+    let leafletMarkersGroup = null;
+    let leafletHeatLayer = null;
+    let offlinePanX = 0;
+    let offlinePanY = 0;
+    let offlineZoom = 1.0;
+    let offlineDragging = false;
+    let offlineDragStartX = 0;
+    let offlineDragStartY = 0;
+    let sosCountdownTimer = null;
+    let sosRemainingSec = 3;
+
+    function currentWeekIdentifier() {
+      const d = new Date();
+      const firstJan = new Date(d.getFullYear(), 0, 1);
+      const dayOfYear = Math.floor((d - firstJan) / 86400000);
+      const week = Math.ceil((dayOfYear + firstJan.getDay() + 1) / 7);
+      return `${d.getFullYear()}-W${week}`;
+    }
+
+    function currentDayIdentifier() {
+      const d = new Date();
+      return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+    }
+
+    function restorePersistence() {
+      try {
+        const pulseRaw = localStorage.getItem(STORAGE_PULSE_KEY);
+        if (pulseRaw) {
+          const parsed = JSON.parse(pulseRaw);
+          if (parsed.weekKey === currentWeekIdentifier()) {
+            state.weeklyPulseCompletedKey = parsed.weekKey;
+            state.weeklyPulseSummary = parsed.summary || 'Registrado esta semana.';
+          }
+        }
+      } catch (err) {
+        // Sin storage disponible
+      }
+
+      try {
+        const genRaw = localStorage.getItem(STORAGE_GEN_REPORT_KEY);
+        if (genRaw) {
+          const parsedGen = JSON.parse(genRaw);
+          if (parsedGen.dayKey === currentDayIdentifier()) {
+            state.generalReportSubmittedToday = true;
+            state.generalReportSummary = parsedGen.summary || '';
+          }
+        }
+      } catch (err) {
+        // Sin storage disponible
+      }
+    }
+
+    function showStatusBanner(msg) {
+      document.getElementById('status-banner-text').textContent = msg;
+      document.getElementById('status-banner').classList.remove('hidden');
+    }
+
+    function closeStatusBanner() {
+      document.getElementById('status-banner').classList.add('hidden');
+    }
+
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      const isReg = mode === 'register';
+      document.getElementById('mode-btn-login').className = isReg
+        ? 'py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:text-[#D81B46] transition'
+        : 'py-2 rounded-xl text-xs font-extrabold bg-white text-[#D81B46] shadow-xs transition';
+      document.getElementById('mode-btn-register').className = isReg
+        ? 'py-2 rounded-xl text-xs font-extrabold bg-white text-[#D81B46] shadow-xs transition'
+        : 'py-2 rounded-xl text-xs font-extrabold text-slate-600 hover:text-[#D81B46] transition';
+
+      document.getElementById('register-extra-fields').classList.toggle('hidden', !isReg);
+      document.getElementById('reg-fullname').required = isReg;
+      document.getElementById('auth-submit-btn').textContent = isReg ? 'CREAR CUENTA' : 'INICIAR SESIÓN';
+      document.getElementById('auth-footer-toggle').textContent = isReg
+        ? '¿Ya tienes cuenta? Iniciar sesión'
+        : '¿No tienes cuenta? Crear cuenta';
+
+      document.getElementById('auth-error-box').classList.add('hidden');
+      selectRole(state.role);
+    }
+
+    function toggleAuthMode() {
+      setAuthMode(state.authMode === 'login' ? 'register' : 'login');
+    }
+
+    function selectRole(role) {
+      state.role = role;
+      const isReg = state.authMode === 'register';
+
+      ['inspector', 'parent', 'student'].forEach((r) => {
+        const el = document.getElementById(`role-card-${r}`);
+        el.classList.toggle('role-option-active', r === role);
+      });
+
+      const idLabel = document.getElementById('auth-id-label');
+      const idInput = document.getElementById('auth-id-input');
+      const hubBox = document.getElementById('reg-inspector-hub-box');
+      const nameInput = document.getElementById('reg-fullname');
+
+      document.getElementById('auth-error-box').classList.add('hidden');
+
+      if (role === 'inspector') {
+        idLabel.textContent = 'CREDENCIAL DE INSPECTOR ATU';
+        idInput.placeholder = 'Ej: ATU-2026-SEG';
+        hubBox.classList.remove('hidden');
+        nameInput.placeholder = 'Ej: Inspector ATU – Unidad 402';
+        if (!isReg) {
+          idInput.value = 'ATU-2026-SEG';
+        }
+      } else {
+        idLabel.textContent = 'NÚMERO DE DNI (8 DÍGITOS)';
+        idInput.placeholder = role === 'parent' ? 'Ej: 45891234' : 'Ej: 72948105';
+        hubBox.classList.add('hidden');
+        nameInput.placeholder = role === 'parent' ? 'Ej: Rosa Elena Huamán Díaz' : 'Ej: Mateo Quispe León';
+        if (!isReg) {
+          idInput.value = role === 'parent' ? '45891234' : '72948105';
+        } else {
+          idInput.value = '';
+        }
+      }
+    }
+
+    function handleAuthSubmit(event) {
+      event.preventDefault();
+      const isReg = state.authMode === 'register';
+      const idVal = document.getElementById('auth-id-input').value.trim();
+      const fullName = document.getElementById('reg-fullname').value.trim();
+      const hubVal = document.getElementById('reg-inspector-hub').value;
+      const errBox = document.getElementById('auth-error-box');
+
+      if (state.role !== 'inspector' && !/^\d{8}$/.test(idVal)) {
+        errBox.textContent = 'El DNI para Apoderado o Estudiante debe tener exactamente 8 dígitos numéricos.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (state.role === 'inspector' && idVal.length < 3) {
+        errBox.textContent = 'Ingresa una credencial válida de Inspector ATU.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      if (isReg && fullName.length < 3) {
+        errBox.textContent = 'Ingresa tu nombre completo para registrar la cuenta.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      errBox.classList.add('hidden');
+      state.userId = idVal.toUpperCase();
+
+      if (state.role === 'inspector') {
+        state.userName = isReg ? fullName : 'Inspector ATU – Unidad 402';
+        state.assignedHub = isReg ? hubVal : 'Óvalo Puente Piedra';
+      } else if (state.role === 'parent') {
+        state.userName = isReg ? fullName : 'Apoderado Sensor';
+        state.assignedHub = 'Puente Piedra';
+      } else {
+        state.userName = isReg ? fullName : 'Estudiante Sensor';
+        state.assignedHub = 'Puente Piedra';
+      }
+
+      launchMainApp();
+    }
+
+    function switchActiveRoleFromHeader(nextRole) {
+      state.role = nextRole;
+      if (nextRole === 'inspector') {
+        state.userId = 'ATU-2026-SEG';
+        state.userName = 'Inspector ATU – Unidad 402';
+        state.assignedHub = 'Óvalo Puente Piedra';
+      } else if (nextRole === 'parent') {
+        state.userId = '45891234';
+        state.userName = 'Apoderado Sensor';
+        state.assignedHub = 'Puente Piedra';
+      } else {
+        state.userId = '72948105';
+        state.userName = 'Estudiante Sensor';
+        state.assignedHub = 'Puente Piedra';
+      }
+      launchMainApp();
+    }
+
+    function confirmAndLogout() {
+      document.getElementById('logout-confirm-modal').classList.remove('hidden');
+    }
+
+    function closeLogoutModal() {
+      document.getElementById('logout-confirm-modal').classList.add('hidden');
+    }
+
+    function executeLogoutToAuth() {
+      closeLogoutModal();
+      cancelSosCountdown();
+      closeStatusBanner();
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('auth-screen').classList.remove('hidden');
+      setAuthMode('login');
+    }
+
+    function launchMainApp() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+
+      document.getElementById('header-role-switcher').value = state.role;
+
+      const heroTitle = document.getElementById('hero-user-title');
+      const heroSub = document.getElementById('hero-user-sub');
+      const insSec = document.getElementById('inspector-section');
+      const senSec = document.getElementById('sensor-section');
+      const navIns = document.getElementById('bottom-nav-inspector');
+      const navSen = document.getElementById('bottom-nav-sensor');
+
+      if (state.role === 'inspector') {
+        heroTitle.textContent = state.userName;
+        heroSub.textContent = `Inspector ATU • Código: ${state.userId} • ${state.assignedHub}`;
+        insSec.classList.remove('hidden');
+        senSec.classList.add('hidden');
+        navIns.classList.remove('hidden');
+        navSen.classList.add('hidden');
+        setInspectorTab(state.inspectorTab);
+      } else {
+        const roleLabel = state.role === 'parent' ? 'Apoderado' : 'Estudiante';
+        heroTitle.textContent = `${state.userName} (${roleLabel})`;
+        heroSub.textContent = `Sensor ATU • DNI: ${state.userId} • Puente Piedra`;
+        document.getElementById('sensor-card-name').textContent = `${state.userName} • ${roleLabel}`;
+        document.getElementById('sensor-card-dni').textContent = `DNI: ${state.userId}`;
+        insSec.classList.add('hidden');
+        senSec.classList.remove('hidden');
+        navIns.classList.add('hidden');
+        navSen.classList.remove('hidden');
+        setSensorTab(state.sensorTab);
+      }
+
+      renderAll();
+    }
+
+    function setInspectorTab(tab) {
+      state.inspectorTab = tab;
+      const tabs = ['actas', 'mapas', 'alertas', 'turnos', 'metricas'];
+      tabs.forEach((t) => {
+        document.getElementById(`tab-inspector-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`nav-ins-${t}`).classList.toggle('nav-tab-active', t === tab);
+      });
+
+      if (tab === 'mapas') {
+        setTimeout(renderPuentePiedraMap, 80);
+      }
+      if (tab === 'metricas') {
+        renderMetricsBars();
+      }
+    }
+
+    function setSensorTab(tab) {
+      state.sensorTab = tab;
+      const tabs = ['rutas', 'reportar', 'pulso'];
+      tabs.forEach((t) => {
+        document.getElementById(`tab-sensor-${t}`).classList.toggle('hidden', t !== tab);
+        document.getElementById(`nav-sen-${t}`).classList.toggle('nav-tab-active', t === tab);
+      });
+      syncSensorReportingSteps();
+      syncSensorWeeklyPulse();
+    }
+
+    function checkPlateStatus() {
+      const plate = document.getElementById('plate-query-input').value.trim().toUpperCase();
+      const box = document.getElementById('plate-query-result');
+
+      if (!plate) {
+        box.innerHTML = '<span class="font-bold text-[#A81134]">Ingresa una placa para verificar su situación.</span>';
+        return;
+      }
+
+      if (plate === 'A4X-710') {
+        box.innerHTML = '<strong class="text-[#A81134]">A4X-710 — NO HABILITADA / REINCIDENTE:</strong> Registra incidencias previas en Puente Piedra. Procede fiscalización y acta.';
+      } else if (plate === 'C8F-492') {
+        box.innerHTML = '<strong class="text-slate-900">C8F-492 — HABILITADA CON OBSERVACIÓN:</strong> Unidad registrada; registra alertas de medio pasaje en horario escolar.';
+      } else {
+        box.innerHTML = `<strong class="text-slate-900">${plate} — CONSULTA COMPLETADA:</strong> Verificación lista para registro de acta si corresponde.`;
+      }
+    }
+
+    function issueNewActa(event) {
+      event.preventDefault();
+      const plate = document.getElementById('acta-plate-input').value.trim().toUpperCase();
+      const hub = document.getElementById('acta-hub-select').value;
+      const cause = document.getElementById('acta-cause-select').value;
+      const detail = document.getElementById('acta-detail-input').value.trim();
+
+      const nextNum = 300 + state.actas.length + 1;
+      const code = `ACT-${nextNum}`;
+      state.actas.unshift({
+        code,
+        plate,
+        hub,
+        cause,
+        detail: detail || 'Registrada en campo por inspector ATU.',
+        status: 'Registrada'
+      });
+
+      document.getElementById('acta-issue-form').reset();
+      renderIssuedActas();
+      showStatusBanner(`Acta ${code} emitida para placa ${plate} en ${hub}.`);
+    }
+
+    function cycleActaStatus(code) {
+      const order = ['Registrada', 'Derivada ATU', 'Notificada'];
+      const target = state.actas.find((a) => a.code === code);
+      if (!target) return;
+      const idx = order.indexOf(target.status);
+      target.status = order[(idx + 1) % order.length];
+      renderIssuedActas();
+      showStatusBanner(`Estado de ${code} actualizado a: ${target.status}.`);
+    }
+
+    function renderIssuedActas() {
+      const list = document.getElementById('issued-actas-list');
+      if (!list) return;
+      const zoneFilter = document.getElementById('actas-zone-filter')?.value || 'all';
+      const statusFilter = document.getElementById('actas-status-filter')?.value || 'all';
+
+      const filtered = state.actas.filter((a) => {
+        const matchZone = zoneFilter === 'all' || a.hub === zoneFilter;
+        const matchStatus = statusFilter === 'all' || a.status === statusFilter;
+        return matchZone && matchStatus;
+      });
+
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="kpi-tile-slate p-3 text-[11px] text-slate-500">No hay actas que coincidan con el filtro seleccionado.</div>';
+        return;
+      }
+
+      list.innerHTML = filtered.slice(0, 6).map((a) => `
+        <div class="kpi-tile-slate p-2.5 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <span class="font-black text-slate-900">${a.code}</span>
+            <span class="font-extrabold text-[#D81B46] ml-1">${a.plate}</span>
+            <span class="text-slate-600 text-[11px] block sm:inline sm:ml-1">${a.cause} (${a.hub})</span>
+          </div>
+          <button type="button" onclick="cycleActaStatus('${a.code}')"
+            class="text-[10px] font-extrabold px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[#A81134] hover:border-[#D81B46] shrink-0">
+            ${a.status}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function setMapLayerMode(mode) {
+      state.mapLayer = mode;
+      ['streets', 'satellite', 'offline'].forEach((m) => {
+        document.getElementById(`layer-btn-${m}`).classList.toggle('chip-active', m === mode);
+      });
+      renderPuentePiedraMap();
+    }
+
+    function toggleHeatmapVisibility(enabled) {
+      state.heatmapEnabled = enabled;
+      renderPuentePiedraMap();
+    }
+
+    function adjustMapZoom(delta) {
+      if (state.mapLayer !== 'offline' && leafletMap) {
+        leafletMap.setZoom(leafletMap.getZoom() + delta);
+      } else {
+        offlineZoom = Math.min(1.6, Math.max(0.8, Number((offlineZoom + delta * 0.15).toFixed(2))));
+        drawOfflinePuentePiedraCanvas();
+      }
+    }
+
+    function recenterPuentePiedra() {
+      const hub = PUENTE_PIEDRA_HUBS.find((h) => h.id === state.selectedHubId) || PUENTE_PIEDRA_HUBS[0];
+      if (state.mapLayer !== 'offline' && leafletMap) {
+        leafletMap.setView([hub.lat, hub.lng], 15);
+      } else {
+        offlinePanX = 0;
+        offlinePanY = 0;
+        offlineZoom = 1.0;
+        drawOfflinePuentePiedraCanvas();
+      }
+    }
+
+    function filterAndFocusHub(query) {
+      const q = query.trim().toLowerCase();
+      if (!q) return;
+      const found = PUENTE_PIEDRA_HUBS.find((h) => h.name.toLowerCase().includes(q));
+      if (found) {
+        selectMapHub(found.id, true);
+      }
+    }
+
+    function selectMapHub(hubId, centerView = true) {
+      const hub = PUENTE_PIEDRA_HUBS.find((h) => h.id === hubId);
+      if (!hub) return;
+      state.selectedHubId = hub.id;
+      document.getElementById('selected-hub-badge').textContent = hub.name;
+
+      document.getElementById('selected-hub-detail').innerHTML = `
+        <div class="flex items-center justify-between">
+          <strong class="text-slate-900">${hub.name}</strong>
+          <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#D81B46] text-white">
+            Calor ${Math.round(hub.intensity * 100)}%
+          </span>
+        </div>
+        <div class="text-[11px] text-slate-800"><strong>Tráfico / Congestión:</strong> ${hub.traffic}</div>
+        <div class="text-[11px] text-slate-800"><strong>Presencia de personas:</strong> ${hub.crowds}</div>
+        <div class="text-[11px] text-slate-500">${hub.note}</div>
+      `;
+
+      renderHubChips();
+
+      if (state.mapLayer !== 'offline' && leafletMap && centerView) {
+        leafletMap.setView([hub.lat, hub.lng], 16);
+      } else if (state.mapLayer === 'offline') {
+        drawOfflinePuentePiedraCanvas();
+      }
+    }
+
+    function renderHubChips() {
+      const container = document.getElementById('pp-hub-chips');
+      if (!container) return;
+      container.innerHTML = PUENTE_PIEDRA_HUBS.map((h) => {
+        const active = h.id === state.selectedHubId;
+        return `
+          <button type="button" onclick="selectMapHub('${h.id}', true)"
+            class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold border transition ${
+              active
+                ? 'bg-[#D81B46] text-white border-[#D81B46]'
+                : 'bg-[#F8FAFC] text-slate-900 border-slate-200 hover:border-[#D81B46]'
+            }">
+            ${h.name}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function renderPuentePiedraMap() {
+      renderHubChips();
+      selectMapHub(state.selectedHubId, false);
+
+      const leafletDiv = document.getElementById('pp-leaflet-map');
+      const offlineCanvas = document.getElementById('pp-offline-canvas');
+      const captionEl = document.getElementById('map-engine-caption');
+
+      const useOffline = state.mapLayer === 'offline' || typeof window.L === 'undefined';
+
+      if (useOffline) {
+        leafletDiv.classList.add('hidden');
+        offlineCanvas.classList.remove('hidden');
+        captionEl.textContent = 'Modo Offline PP interactivo • Arrastra para desplazar, usa + / − / PP y observa puntos de calor';
+        setupOfflineCanvasEvents();
+        drawOfflinePuentePiedraCanvas();
+        return;
+      }
+
+      offlineCanvas.classList.add('hidden');
+      leafletDiv.classList.remove('hidden');
+
+      try {
+        if (!leafletMap) {
+          leafletMap = L.map('pp-leaflet-map', { zoomControl: false }).setView([-11.8638, -77.0715], 15);
+          leafletMarkersGroup = L.layerGroup().addTo(leafletMap);
+        }
+
+        if (leafletTileLayer) {
+          leafletMap.removeLayer(leafletTileLayer);
+        }
+
+        const tileUrl = state.mapLayer === 'satellite'
+          ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+          : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+        leafletTileLayer = L.tileLayer(tileUrl, {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap / ATU Puente Piedra'
+        }).addTo(leafletMap);
+
+        leafletMarkersGroup.clearLayers();
+        PUENTE_PIEDRA_HUBS.forEach((h) => {
+          if (state.heatmapEnabled) {
+            L.circle([h.lat, h.lng], {
+              radius: 130 + h.intensity * 95,
+              color: '#D81B46',
+              weight: 1,
+              fillColor: h.intensity > 0.85 ? '#D81B46' : '#F97316',
+              fillOpacity: 0.24
+            }).addTo(leafletMarkersGroup);
+          }
+
+          const pinIcon = L.divIcon({
+            className: '',
+            html: `<div style="width:18px;height:18px;border-radius:9999px;background:#D81B46;border:3px solid #FFFFFF;box-shadow:0 3px 8px rgba(0,0,0,0.35);"></div>`,
+            iconSize: [18, 18],
+            iconAnchor: [9, 9]
+          });
+
+          const marker = L.marker([h.lat, h.lng], { icon: pinIcon })
+            .bindPopup(`<strong>${h.name}</strong><br/>${h.traffic}<br/>${h.crowds}`)
+            .on('click', () => selectMapHub(h.id, false));
+
+          marker.addTo(leafletMarkersGroup);
+        });
+
+        if (leafletHeatLayer) {
+          leafletMap.removeLayer(leafletHeatLayer);
+          leafletHeatLayer = null;
+        }
+
+        if (state.heatmapEnabled && typeof L.heatLayer === 'function') {
+          const heatPoints = PUENTE_PIEDRA_HUBS.map((h) => [h.lat, h.lng, h.intensity]);
+          leafletHeatLayer = L.heatLayer(heatPoints, {
+            radius: 34,
+            blur: 24,
+            maxZoom: 17,
+            gradient: { 0.35: '#facc15', 0.65: '#fb923c', 1.0: '#D81B46' }
+          }).addTo(leafletMap);
+        }
+
+        leafletMap.invalidateSize();
+        captionEl.textContent = `Mapa ${state.mapLayer === 'satellite' ? 'Satélite' : 'Calles'} • Puente Piedra, Lima`;
+      } catch (err) {
+        leafletDiv.classList.add('hidden');
+        offlineCanvas.classList.remove('hidden');
+        captionEl.textContent = 'Mapa local interactivo Puente Piedra • Arrastra y explora puntos de calor';
+        setupOfflineCanvasEvents();
+        drawOfflinePuentePiedraCanvas();
+      }
+    }
+
+    function setupOfflineCanvasEvents() {
+      const canvas = document.getElementById('pp-offline-canvas');
+      if (!canvas || canvas.dataset.bound === 'true') return;
+      canvas.dataset.bound = 'true';
+
+      canvas.addEventListener('pointerdown', (e) => {
+        offlineDragging = true;
+        offlineDragStartX = e.clientX - offlinePanX;
+        offlineDragStartY = e.clientY - offlinePanY;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!offlineDragging) return;
+        offlinePanX = e.clientX - offlineDragStartX;
+        offlinePanY = e.clientY - offlineDragStartY;
+        drawOfflinePuentePiedraCanvas();
+      });
+
+      window.addEventListener('pointerup', () => {
+        offlineDragging = false;
+      });
+
+      canvas.addEventListener('click', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const clickX = e.clientX - rect.left;
+        const clickY = e.clientY - rect.top;
+        const w = rect.width;
+        const h = rect.height;
+
+        for (const hub of PUENTE_PIEDRA_HUBS) {
+          const px = (hub.nx - 0.5) * w * offlineZoom + w / 2 + offlinePanX;
+          const py = (hub.ny - 0.5) * h * offlineZoom + h / 2 + offlinePanY;
+          const dist = Math.hypot(clickX - px, clickY - py);
+          if (dist <= 22) {
+            selectMapHub(hub.id, false);
+            break;
+          }
+        }
+      });
+    }
+
+    function drawOfflinePuentePiedraCanvas() {
+      const canvas = document.getElementById('pp-offline-canvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const width = canvas.clientWidth || 560;
+      const height = 270;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      ctx.fillStyle = state.mapLayer === 'satellite' ? '#1E293B' : '#F1F5F9';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = state.mapLayer === 'satellite' ? '#475569' : '#FFFFFF';
+      ctx.lineWidth = 6 * offlineZoom;
+      ctx.beginPath();
+      ctx.moveTo(width * 0.5 + offlinePanX, 0);
+      ctx.lineTo(width * 0.5 + offlinePanX, height);
+      ctx.moveTo(0, height * 0.5 + offlinePanY);
+      ctx.lineTo(width, height * 0.5 + offlinePanY);
+      ctx.moveTo(width * 0.2 + offlinePanX, height * 0.15 + offlinePanY);
+      ctx.lineTo(width * 0.85 + offlinePanX, height * 0.85 + offlinePanY);
+      ctx.stroke();
+
+      ctx.fillStyle = state.mapLayer === 'satellite' ? '#F8FAFC' : '#475569';
+      ctx.font = 'bold 11px Plus Jakarta Sans, sans-serif';
+      ctx.fillText('Puente Piedra • Pan. Norte / Av. Lecaros', 14, 20);
+
+      PUENTE_PIEDRA_HUBS.forEach((hub) => {
+        const cx = (hub.nx - 0.5) * width * offlineZoom + width / 2 + offlinePanX;
+        const cy = (hub.ny - 0.5) * height * offlineZoom + height / 2 + offlinePanY;
+
+        if (state.heatmapEnabled) {
+          const radius = (34 + hub.intensity * 26) * offlineZoom;
+          const grad = ctx.createRadialGradient(cx, cy, 3, cx, cy, radius);
+          grad.addColorStop(0, 'rgba(216, 27, 70, 0.56)');
+          grad.addColorStop(0.55, 'rgba(249, 115, 22, 0.26)');
+          grad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.fillStyle = '#D81B46';
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = state.mapLayer === 'satellite' ? '#FFFFFF' : '#0F172A';
+        ctx.font = '700 10px Plus Jakarta Sans, sans-serif';
+        ctx.fillText(hub.name, cx + 12, cy + 4);
+      });
+
+      ctx.restore();
+    }
+
+    function setAlertFilter(filterKey) {
+      state.alertFilter = filterKey;
+      ['all', 'Pendiente', 'Derivada', 'Atendida'].forEach((k) => {
+        document.getElementById(`alert-filter-${k}`).classList.toggle('chip-active', k === filterKey);
+      });
+      renderInspectorAlerts();
+    }
+
+    function updateAlertAction(alertId, nextStatus) {
+      const item = state.alerts.find((a) => a.id === alertId);
+      if (!item) return;
+      item.status = nextStatus;
+      renderInspectorAlerts();
+      showStatusBanner(`Alerta ${alertId} marcada como ${nextStatus}.`);
+    }
+
+    function renderInspectorAlerts() {
+      const feed = document.getElementById('inspector-alerts-feed');
+      const kpiEl = document.getElementById('kpi-recent-alerts-count');
+      if (kpiEl) {
+        kpiEl.textContent = `${state.alerts.length} ${state.alerts.length === 1 ? 'Alerta' : 'Alertas'}`;
+      }
+      if (!feed) return;
+
+      const list = state.alertFilter === 'all'
+        ? state.alerts
+        : state.alerts.filter((a) => a.status === state.alertFilter);
+
+      if (list.length === 0) {
+        feed.innerHTML = '<div class="bento-card p-3.5 text-xs text-slate-500">No hay alertas en este estado.</div>';
+        return;
+      }
+
+      feed.innerHTML = list.map((al) => `
+        <div class="bento-card p-3.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-black text-[#D81B46]">${al.id} • ${al.time} • ${al.hub}</span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#F8FAFC] border border-slate-200 text-slate-800">${al.status}</span>
+          </div>
+          <div class="text-xs font-extrabold text-slate-900">${al.type}</div>
+          <p class="text-[11px] text-slate-600">Placa: <strong class="text-slate-900">${al.plate}</strong> — ${al.detail} <span class="text-slate-400">(${al.sensor})</span></p>
+          <div class="flex flex-wrap gap-1.5 pt-0.5">
+            <button type="button" onclick="updateAlertAction('${al.id}', 'Derivada')"
+              class="px-2.5 py-1 rounded-xl border border-[#F3D5DD] bg-[#FFF3F6] text-[#A81134] text-[10px] font-extrabold">
+              Derivar a Fiscalización
+            </button>
+            <button type="button" onclick="updateAlertAction('${al.id}', 'Atendida')"
+              class="px-2.5 py-1 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-extrabold">
+              Marcar Atendida
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function syncAllAlertsToAtuWeb() {
+      showStatusBanner(`Sincronizados ${state.alerts.length} reportes de sensores con la Central ATU.`);
+    }
+
+    function assignOrDeriveShift() {
+      const hub = document.getElementById('shift-zone-select').value;
+      const inspector = document.getElementById('shift-target-inspector').value;
+      const slot = document.getElementById('shift-slot-select').value;
+      const reason = document.getElementById('shift-derivation-reason').value.trim() || 'Asignación/derivación operativa en zona';
+
+      state.shifts.unshift({ hub, inspector, slot, reason });
+      document.getElementById('shift-derivation-reason').value = '';
+      renderShiftsList();
+      showStatusBanner(`Turno en ${hub} asignado/derivado a ${inspector}.`);
+    }
+
+    function renderShiftsList() {
+      const box = document.getElementById('active-shifts-list');
+      if (!box) return;
+      box.innerHTML = state.shifts.map((s) => `
+        <div class="kpi-tile-slate p-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+          <div>
+            <strong class="text-slate-900">${s.hub}</strong>
+            <span class="text-[#D81B46] font-bold ml-1">${s.inspector}</span>
+            <div class="text-[11px] text-slate-500">${s.slot} • Motivo: ${s.reason}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderInspectorRoutine() {
+      const container = document.getElementById('inspector-routine-list');
+      if (!container) return;
+
+      container.innerHTML = INSPECTOR_ROUTINE_TASKS.map((task) => `
+        <div class="kpi-tile-slate p-2.5 flex items-start justify-between gap-2">
+          <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${task.checked ? 'checked' : ''} onchange="toggleRoutineTask('${task.id}', this.checked)"
+              class="mt-0.5 accent-[#D81B46] shrink-0" />
+            <div class="min-w-0">
+              <div class="font-extrabold text-slate-900 leading-snug">${task.time} • ${task.title}</div>
+              <div class="text-[11px] text-slate-500 truncate">${task.zone}</div>
+            </div>
+          </label>
+
+          <button type="button" onclick="openRoutineDetail('${task.id}')"
+            class="px-2.5 py-1 rounded-xl border border-[#F3D5DD] bg-white hover:bg-[#FFF3F6] text-[#D81B46] text-[10px] font-extrabold shrink-0 transition">
+            Ver detalle
+          </button>
+        </div>
+      `).join('');
+
+      updateRoutineProgress();
+    }
+
+    function toggleRoutineTask(taskId, isChecked) {
+      const task = INSPECTOR_ROUTINE_TASKS.find((t) => t.id === taskId);
+      if (task) {
+        task.checked = isChecked;
+      }
+      updateRoutineProgress();
+    }
+
+    function openRoutineDetail(taskId) {
+      const task = INSPECTOR_ROUTINE_TASKS.find((t) => t.id === taskId);
+      if (!task) return;
+      state.selectedRoutineId = taskId;
+
+      const panel = document.getElementById('routine-detail-panel');
+      document.getElementById('routine-detail-code').textContent = `${task.id} • ${task.time}`;
+      document.getElementById('routine-detail-title').textContent = task.title;
+      document.getElementById('routine-detail-meta').textContent = `Zona asignada: ${task.zone} • Estado: ${task.checked ? 'Completada' : 'Pendiente'}`;
+      document.getElementById('routine-detail-protocol').textContent = `Protocolo ATU: ${task.protocol}`;
+      document.getElementById('routine-detail-deliverable').textContent = `Entregable: ${task.deliverable}`;
+      panel.classList.remove('hidden');
+    }
+
+    function closeRoutineDetailPanel() {
+      state.selectedRoutineId = null;
+      document.getElementById('routine-detail-panel').classList.add('hidden');
+    }
+
+    function updateRoutineProgress() {
+      const total = INSPECTOR_ROUTINE_TASKS.length;
+      const checked = INSPECTOR_ROUTINE_TASKS.filter((t) => t.checked).length;
+      document.getElementById('routine-progress-label').textContent = `${checked}/${total} completadas`;
+    }
+
+    function generateFullDayReport() {
+      const total = INSPECTOR_ROUTINE_TASKS.length;
+      const doneTasks = INSPECTOR_ROUTINE_TASKS.filter((t) => t.checked).length;
+
+      const shiftsSummary = state.shifts
+        .map((s) => `- ${s.hub}: ${s.inspector} (${s.slot}) — ${s.reason}`)
+        .join('\n');
+
+      state.fullDayReportText =
+`INFORME DE TODO EL DÍA — ALCOLE PUENTE SEGURO (ATU)
+Fecha de corte: ${currentDayIdentifier()}
+Comprador / Beneficiario: ATU • Jurisdicción: Puente Piedra
+Tareas de rutina completadas: ${doneTasks}/${total}
+Actas emitidas: ${state.actas.length} | Alertas de sensores: ${state.alerts.length}
+Turnos y derivaciones activas:
+${shiftsSummary}`;
+
+      document.getElementById('full-day-report-output').textContent = state.fullDayReportText;
+      showStatusBanner('Informe de todo el día generado.');
+    }
+
+    function sendDayReportToCentral() {
+      generateFullDayReport();
+      showStatusBanner('Informe del día enviado a la Central ATU.');
+    }
+
+    function setMetricsPeriod(period) {
+      state.metricsPeriod = period;
+      document.getElementById('period-btn-today').classList.toggle('chip-active', period === 'today');
+      document.getElementById('period-btn-week').classList.toggle('chip-active', period === 'week');
+      renderMetricsBars();
+    }
+
+    function getBarColorClass(pct) {
+      if (pct >= 85) return 'bar-ok';
+      if (pct >= 80) return 'bar-near';
+      return 'bar-gap';
+    }
+
+    function getBarTextClass(pct) {
+      if (pct >= 85) return 'text-emerald-700';
+      if (pct >= 80) return 'text-amber-600';
+      return 'text-[#D81B46]';
+    }
+
+    function inspectMetricBar(title, pct, extraInfo) {
+      const clamped = Math.min(100, Math.max(0, Number(pct)));
+      const diff = clamped - 85;
+      const gapText = diff >= 0
+        ? `+${diff} pts sobre meta 85%`
+        : `${diff} pts bajo meta 85%`;
+
+      const titleEl = document.getElementById('metrics-inspector-title');
+      const detailEl = document.getElementById('metrics-inspector-detail');
+      if (titleEl) titleEl.textContent = `${title} • ${clamped}% cumplimiento`;
+      if (detailEl) detailEl.textContent = `${gapText} • ${extraInfo}`;
+    }
+
+    function renderMetricsBars() {
+      const isWeek = state.metricsPeriod === 'week';
+      const zoneFilterEl = document.getElementById('metrics-zone-filter');
+      const selectedZone = zoneFilterEl ? zoneFilterEl.value : 'all';
+
+      const allHubData = isWeek
+        ? [
+            { name: 'Óvalo Puente Piedra', shortName: 'Óvalo PP', pct: Math.min(98, 86 + Math.max(0, state.actas.length - 2)), actas: state.actas.length + 27, sensors: 142, peak: '07:15 AM' },
+            { name: 'Av. Lecaros', shortName: 'Lecaros', pct: 82, actas: 24, sensors: 118, peak: '07:30 AM' },
+            { name: 'I.E. San Juan', shortName: 'San Juan', pct: 91, actas: 18, sensors: 96, peak: '12:20 PM' },
+            { name: 'Paradero Copacabana', shortName: 'Copacabana', pct: 85, actas: 21, sensors: 109, peak: '17:40 PM' }
+          ]
+        : [
+            { name: 'Óvalo Puente Piedra', shortName: 'Óvalo PP', pct: Math.min(97, 78 + Math.min(12, state.actas.length)), actas: state.actas.length + 6, sensors: 38, peak: '07:15 AM' },
+            { name: 'Av. Lecaros', shortName: 'Lecaros', pct: 74, actas: 5, sensors: 31, peak: '07:30 AM' },
+            { name: 'I.E. San Juan', shortName: 'San Juan', pct: 88, actas: 4, sensors: 27, peak: '12:20 PM' },
+            { name: 'Paradero Copacabana', shortName: 'Copacabana', pct: 81, actas: 4, sensors: 29, peak: '17:40 PM' }
+          ];
+
+      const visibleHubs = selectedZone === 'all'
+        ? allHubData
+        : allHubData.filter((item) => item.name === selectedZone);
+
+      const avg = Math.round(
+        visibleHubs.reduce((acc, item) => acc + Math.min(100, item.pct), 0) / Math.max(1, visibleHubs.length)
+      );
+
+      document.getElementById('metrics-period-summary').textContent =
+        `${isWeek ? 'Corte Semana' : 'Corte Hoy'} • Promedio ${avg}% (Meta 85%)`;
+
+      const vChartEl = document.getElementById('hub-vertical-bar-chart');
+      if (vChartEl) {
+        const colsHtml = visibleHubs.map((d) => {
+          const val = Math.min(100, d.pct);
+          const colorClass = getBarColorClass(val);
+          const textClass = getBarTextClass(val);
+          const extraText = `${d.actas} actas • ${d.sensors} sensores • Pico ${d.peak}`;
+          return `
+            <div class="flex flex-col items-center gap-1.5 min-w-0 flex-1">
+              <span class="text-[11px] font-black ${textClass}">${val}%</span>
+              <div class="v-col-track">
+                <div class="v-col-bar ${colorClass}"
+                  style="height: ${Math.max(8, val)}%;"
+                  onmouseenter="inspectMetricBar('${d.name}', ${val}, '${extraText}')"
+                  onclick="inspectMetricBar('${d.name}', ${val}, '${extraText}')">
+                </div>
+              </div>
+              <span class="text-[10px] font-extrabold text-slate-900 truncate w-full text-center">${d.shortName}</span>
+            </div>
+          `;
+        }).join('');
+
+        vChartEl.innerHTML = `
+          <div class="v-threshold-85">
+            <span class="v-threshold-tag">Meta 85%</span>
+          </div>
+          <div class="flex items-end justify-around gap-2 sm:gap-4 pt-2">
+            ${colsHtml}
+          </div>
+        `;
+      }
+
+      document.getElementById('hub-bar-charts').innerHTML = visibleHubs.map((d) => {
+        const val = Math.min(100, d.pct);
+        const diff = val - 85;
+        const barClass = getBarColorClass(val);
+        const textClass = getBarTextClass(val);
+        const deltaBadge = diff >= 0
+          ? `<span class="text-[10px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">+${diff}% vs 85%</span>`
+          : `<span class="text-[10px] font-extrabold text-[#A81134] bg-[#FFF3F6] border border-[#F3D5DD] px-2 py-0.5 rounded-full">${diff}% vs 85%</span>`;
+        const extraText = `${d.actas} actas • ${d.sensors} sensores • Pico ${d.peak}`;
+
+        return `
+          <div class="kpi-tile-slate p-3 space-y-2 cursor-pointer hover:border-[#D81B46]/50 transition"
+            onmouseenter="inspectMetricBar('${d.name}', ${val}, '${extraText}')"
+            onclick="inspectMetricBar('${d.name}', ${val}, '${extraText}')">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="font-extrabold text-slate-900">${d.name}</span>
+                ${deltaBadge}
+              </div>
+              <span class="font-black ${textClass}">${val}% <span class="text-[11px] font-semibold text-slate-500">(${d.actas} actas)</span></span>
+            </div>
+            <div class="h-track mt-2">
+              <div class="h-line-85"></div>
+              <div class="h-fill ${barClass}" style="width: ${val}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const slots = [
+        { label: '06:45 - 08:30 • Ingreso Escolar', pct: isWeek ? 87 : 80, detail: 'Mayor flujo en Óvalo PP y Av. Lecaros' },
+        { label: '12:00 - 14:30 • Salida Intermedia', pct: isWeek ? 89 : 86, detail: 'Alta presencia escolar en I.E. San Juan' },
+        { label: '16:30 - 19:00 • Retorno Vespertino', pct: isWeek ? 84 : 77, detail: 'Congestión en Paradero Copacabana' }
+      ];
+
+      document.getElementById('slot-bar-charts').innerHTML = slots.map((s) => {
+        const barClass = getBarColorClass(s.pct);
+        const textClass = getBarTextClass(s.pct);
+        return `
+          <div class="space-y-1.5 cursor-pointer"
+            onmouseenter="inspectMetricBar('${s.label}', ${s.pct}, '${s.detail}')"
+            onclick="inspectMetricBar('${s.label}', ${s.pct}, '${s.detail}')">
+            <div class="flex justify-between items-center text-[11px] font-bold text-slate-900">
+              <span>${s.label}</span>
+              <span class="font-black ${textClass}">${s.pct}%</span>
+            </div>
+            <div class="h-track mt-1.5">
+              <div class="h-line-85"></div>
+              <div class="h-fill ${barClass}" style="width:${s.pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      const kpis = [
+        { label: 'Respeto de medio pasaje escolar', pct: isWeek ? 88 : 83, detail: 'Verificación con sensores estudiantiles y apoderados' },
+        { label: 'Unidades con habilitación ATU al día', pct: isWeek ? 86 : 85, detail: 'Control de credenciales y autorización de servicio' },
+        { label: 'Paraderos libres de obstrucción', pct: isWeek ? 82 : 79, detail: 'Ordenamiento de embarque, desembarque y tráfico' }
+      ];
+
+      document.getElementById('kpi-bar-charts').innerHTML = kpis.map((k) => {
+        const barClass = getBarColorClass(k.pct);
+        const textClass = getBarTextClass(k.pct);
+        return `
+          <div class="space-y-1.5 cursor-pointer"
+            onmouseenter="inspectMetricBar('${k.label}', ${k.pct}, '${k.detail}')"
+            onclick="inspectMetricBar('${k.label}', ${k.pct}, '${k.detail}')">
+            <div class="flex justify-between items-center text-[11px] font-bold text-slate-900">
+              <span>${k.label}</span>
+              <span class="font-black ${textClass}">${k.pct}%</span>
+            </div>
+            <div class="h-track mt-1.5">
+              <div class="h-line-85"></div>
+              <div class="h-fill ${barClass}" style="width:${k.pct}%;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      if (visibleHubs.length > 0) {
+        const lead = visibleHubs[0];
+        inspectMetricBar(
+          lead.name,
+          lead.pct,
+          `${lead.actas} actas • ${lead.sensors} sensores • Pico ${lead.peak}`
+        );
+      }
+    }
+
+    function submitGeneralDayReport(event) {
+      event.preventDefault();
+      const hub = document.getElementById('gen-hub-select').value;
+      const congestion = document.getElementById('gen-congestion-select').value;
+      const summary = document.getElementById('gen-summary-input').value.trim();
+
+      const fullSummary = `${hub} • ${congestion}: ${summary}`;
+      state.generalReportSubmittedToday = true;
+      state.generalReportSummary = fullSummary;
+
+      try {
+        localStorage.setItem(STORAGE_GEN_REPORT_KEY, JSON.stringify({
+          dayKey: currentDayIdentifier(),
+          summary: fullSummary
+        }));
+      } catch (err) {
+        // Respaldo en memoria
+      }
+
+      state.alerts.unshift({
+        id: `GEN-${500 + state.alerts.length + 1}`,
+        time: 'Hoy',
+        hub,
+        type: 'Reporte General del Día',
+        plate: 'N/A',
+        detail: fullSummary,
+        sensor: `${state.role === 'parent' ? 'Apoderado' : 'Estudiante'} • DNI ${state.userId}`,
+        status: 'Pendiente'
+      });
+
+      syncSensorReportingSteps();
+      renderInspectorAlerts();
+      showStatusBanner('Reporte General del Día enviado. Paso 2 (Incidencia Puntual) habilitado.');
+    }
+
+    function submitSpecificIncident(event) {
+      event.preventDefault();
+      if (!state.generalReportSubmittedToday) {
+        syncSensorReportingSteps();
+        return;
+      }
+
+      const hub = document.getElementById('inc-hub-select').value;
+      const type = document.getElementById('inc-type-select').value;
+      const plate = document.getElementById('inc-plate-input').value.trim().toUpperCase() || 'S/P';
+      const notes = document.getElementById('inc-notes-input').value.trim();
+
+      state.alerts.unshift({
+        id: `INC-${500 + state.alerts.length + 1}`,
+        time: 'Ahora',
+        hub,
+        type,
+        plate,
+        detail: notes,
+        sensor: `${state.role === 'parent' ? 'Apoderado' : 'Estudiante'} • DNI ${state.userId}`,
+        status: 'Pendiente'
+      });
+
+      document.getElementById('specific-incident-form').reset();
+      renderInspectorAlerts();
+      showStatusBanner('Incidencia puntual enviada a la Central Web ATU.');
+    }
+
+    function syncSensorReportingSteps() {
+      const badge = document.getElementById('step1-status-badge');
+      const lockedCard = document.getElementById('step2-locked-card');
+      const step2Form = document.getElementById('specific-incident-form');
+      if (!badge || !lockedCard || !step2Form) return;
+
+      if (state.generalReportSubmittedToday) {
+        badge.textContent = 'Completado hoy';
+        badge.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200';
+        lockedCard.classList.add('hidden');
+        step2Form.classList.remove('hidden');
+      } else {
+        badge.textContent = 'Pendiente hoy';
+        badge.className = 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-[#FFF3F6] text-[#D81B46] border border-[#F3D5DD]';
+        lockedCard.classList.remove('hidden');
+        step2Form.classList.add('hidden');
+      }
+    }
+
+    function submitWeeklyPulseVote(event) {
+      event.preventDefault();
+      const weekKey = currentWeekIdentifier();
+      if (state.weeklyPulseCompletedKey === weekKey) {
+        syncSensorWeeklyPulse();
+        return;
+      }
+
+      const hub = document.getElementById('pulse-hub-select').value;
+      const val = document.querySelector('input[name="weeklyPulseAnswer"]:checked').value;
+      const labelMap = {
+        cumple: 'Medio pasaje respetado y paraderos en orden',
+        medio_pasaje: 'Problemas con cobro o respeto del medio pasaje',
+        informalidad: 'Unidades informales o congestión excesiva'
+      };
+
+      const summary = `${weekKey} • ${hub}: ${labelMap[val]}`;
+      state.weeklyPulseCompletedKey = weekKey;
+      state.weeklyPulseSummary = summary;
+
+      try {
+        localStorage.setItem(STORAGE_PULSE_KEY, JSON.stringify({ weekKey, summary }));
+      } catch (err) {
+        // Respaldo en memoria
+      }
+
+      syncSensorWeeklyPulse();
+      showStatusBanner('Pulso semanal registrado para la ATU.');
+    }
+
+    function syncSensorWeeklyPulse() {
+      const done = state.weeklyPulseCompletedKey === currentWeekIdentifier();
+      const form = document.getElementById('pulse-weekly-form');
+      const doneBox = document.getElementById('pulse-weekly-done-box');
+      const doneText = document.getElementById('pulse-weekly-done-text');
+      const badge = document.getElementById('pulse-week-badge');
+      if (!form || !doneBox || !doneText || !badge) return;
+
+      if (done) {
+        form.classList.add('hidden');
+        doneBox.classList.remove('hidden');
+        doneText.textContent = state.weeklyPulseSummary;
+        badge.textContent = 'Enviado esta semana';
+      } else {
+        form.classList.remove('hidden');
+        doneBox.classList.add('hidden');
+        badge.textContent = '1 vez / semana';
+      }
+    }
+
+    function openSosCountdownModal() {
+      cancelSosCountdown();
+      sosRemainingSec = 3;
+      document.getElementById('sos-sec-counter').textContent = String(sosRemainingSec);
+      document.getElementById('sos-sent-confirmation').classList.add('hidden');
+      document.getElementById('sos-countdown-modal').classList.remove('hidden');
+
+      sosCountdownTimer = setInterval(() => {
+        sosRemainingSec -= 1;
+        const el = document.getElementById('sos-sec-counter');
+        if (el) el.textContent = String(Math.max(0, sosRemainingSec));
+        if (sosRemainingSec <= 0) {
+          dispatchSosNow();
+        }
+      }, 1000);
+    }
+
+    function dispatchSosNow() {
+      if (sosCountdownTimer) {
+        clearInterval(sosCountdownTimer);
+        sosCountdownTimer = null;
+      }
+      document.getElementById('sos-sec-counter').textContent = '0';
+      document.getElementById('sos-sent-confirmation').classList.remove('hidden');
+
+      state.alerts.unshift({
+        id: `SOS-${800 + state.alerts.length + 1}`,
+        time: 'Ahora',
+        hub: 'Óvalo Puente Piedra',
+        type: 'Alerta SOS Inmediata (ATU + Serenazgo)',
+        plate: 'S/P',
+        detail: `Activación SOS por ${state.userName} (${state.userId}).`,
+        sensor: 'Botón SOS',
+        status: 'Pendiente'
+      });
+      renderInspectorAlerts();
+    }
+
+    function cancelSosCountdown() {
+      if (sosCountdownTimer) {
+        clearInterval(sosCountdownTimer);
+        sosCountdownTimer = null;
+      }
+      document.getElementById('sos-countdown-modal').classList.add('hidden');
+    }
+
+    function renderAll() {
+      renderIssuedActas();
+      renderInspectorAlerts();
+      renderShiftsList();
+      renderInspectorRoutine();
+      document.getElementById('full-day-report-output').textContent = state.fullDayReportText;
+      renderMetricsBars();
+      syncSensorReportingSteps();
+      syncSensorWeeklyPulse();
+    }
+
+    restorePersistence();
+    setAuthMode('login');
+    selectRole('inspector');
+    renderAll();
+  </script>
+</body>
+</html>

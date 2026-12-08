@@ -1,0 +1,6 @@
+{
+  "name": "AlCole - Puente Seguro",
+  "description": "App móvil de fiscalización escolar ATU y red de sensores comunitarios en Puente Piedra.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

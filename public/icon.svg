@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="alcoleGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FB2B5E" />
+      <stop offset="56%" stop-color="#E11D48" />
+      <stop offset="100%" stop-color="#B91138" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="128" fill="url(#alcoleGrad)" />
+  <g fill="none" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M256 108l114 48v88c0 76-48 134-114 156-66-22-114-80-114-156v-88l114-48z" />
+    <line x1="256" y1="196" x2="256" y2="264" />
+  </g>
+  <circle cx="256" cy="316" r="18" fill="#FFFFFF" />
+</svg>
